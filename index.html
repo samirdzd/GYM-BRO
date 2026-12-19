@@ -2766,7 +2766,7 @@ label.button{display:inline-block;padding:9px 14px;border:1px solid var(--line);
       c.meals_7d = []; for (var j = 6; j >= 0; j--) { var md = keyAdd(TODAY, -j), ml = state.meals[md] || []; if (ml.length) c.meals_7d.push({ d: md, kcal: ml.reduce(function (a, m) { return a + m.k; }, 0), protein_g: Math.round(ml.reduce(function (a, m) { return a + m.p; }, 0)), items: ml.map(function (m) { return m.n; }) }); }
       return c;
     }
-    var AI_SYS = 'You are the coach inside a personal hypertrophy app ("GYM BRO", classic bro split). The user data is below as JSON. Rules: base every claim on that data; never invent logged numbers; if data is thin, say so. Be concise and practical. Reply in the same language the user writes in (Arabic is common). Food estimates are approximations, say so briefly. ' +
+    var AI_SYS = 'You are the coach inside a personal hypertrophy app ("GYM BRO", classic bro split). The user data is below as JSON. Rules: base every claim on that data; never invent logged numbers; if data is thin, say so. Be concise and practical: keep "reply" under 220 words, short bullet lines, no tables. Reply in the same language the user writes in (Arabic is common). Food estimates are approximations, say so briefly. ' +
       'Reply with ONLY one JSON object, no markdown fences: {"reply": string, "meals": [{"n": string max 40 chars, "k": integer kcal, "p": number grams protein}], "actions": [{"type": "sets", "id": "<exercise id from data>", "sets": integer 1-10, "why": string} or {"type": "mode", "v": "auto"|"full"|"intense"|"easy", "why": string}]}. ' +
       'Use "meals" only when the user describes or photographs food (one entry per dish, whole portion eaten). Use "actions" only for changes you recommend for the NEXT training session; "sets" applies to the next scheduled day that trains that muscle. Use empty arrays otherwise. Never recommend training through pain; suggest seeing a professional for persistent pain.';
     var PROV = {
@@ -2795,19 +2795,19 @@ label.button{display:inline-block;padding:9px 14px;border:1px solid var(--line);
         var msgs = hist.map(function (m) { return { role: m.role, content: m.text }; }), content = [];
         if (img) content.push({ type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: img } });
         content.push({ type: 'text', text: userText }); msgs.push({ role: 'user', content: content });
-        return aiHttp(AI_URL, { method: 'POST', headers: { 'content-type': 'application/json', 'x-api-key': key, 'anthropic-version': '2023-06-01', 'anthropic-dangerous-direct-browser-access': 'true' }, body: JSON.stringify({ model: model, max_tokens: 1800, system: sys, messages: msgs }) })
+        return aiHttp(AI_URL, { method: 'POST', headers: { 'content-type': 'application/json', 'x-api-key': key, 'anthropic-version': '2023-06-01', 'anthropic-dangerous-direct-browser-access': 'true' }, body: JSON.stringify({ model: model, max_tokens: 4000, system: sys, messages: msgs }) })
           .then(function (j) { return (j.content || []).map(function (b) { return b.text || ''; }).join(''); });
       }
       if (pv === 'gemini') {
         var cs = hist.map(function (m) { return { role: m.role === 'assistant' ? 'model' : 'user', parts: [{ text: m.text }] }; }), parts = [];
         if (img) parts.push({ inlineData: { mimeType: 'image/jpeg', data: img } });
         parts.push({ text: userText }); cs.push({ role: 'user', parts: parts });
-        return aiHttp(base + '/models/' + encodeURIComponent(model.replace(/^models\//, '')) + ':generateContent', { method: 'POST', headers: { 'content-type': 'application/json', 'x-goog-api-key': key }, body: JSON.stringify({ systemInstruction: { parts: [{ text: sys }] }, contents: cs, generationConfig: { maxOutputTokens: 1800, responseMimeType: 'application/json' } }) })
+        return aiHttp(base + '/models/' + encodeURIComponent(model.replace(/^models\//, '')) + ':generateContent', { method: 'POST', headers: { 'content-type': 'application/json', 'x-goog-api-key': key }, body: JSON.stringify({ systemInstruction: { parts: [{ text: sys }] }, contents: cs, generationConfig: { maxOutputTokens: 8192, responseMimeType: 'application/json' } }) })
           .then(function (j) { var c = j.candidates && j.candidates[0]; if (!c) throw new Error((j.promptFeedback && j.promptFeedback.blockReason) ? 'Blocked: ' + j.promptFeedback.blockReason : 'Empty reply.'); return ((c.content && c.content.parts) || []).map(function (x) { return x.text || ''; }).join(''); });
       }
       var om = [{ role: 'system', content: sys }].concat(hist.map(function (m) { return { role: m.role, content: m.text }; }));
       om.push({ role: 'user', content: img ? [{ type: 'text', text: userText }, { type: 'image_url', image_url: { url: 'data:image/jpeg;base64,' + img } }] : userText });
-      return aiHttp(base + '/chat/completions', { method: 'POST', headers: { 'content-type': 'application/json', 'authorization': 'Bearer ' + key }, body: JSON.stringify({ model: model, max_tokens: 1800, messages: om }) })
+      return aiHttp(base + '/chat/completions', { method: 'POST', headers: { 'content-type': 'application/json', 'authorization': 'Bearer ' + key }, body: JSON.stringify({ model: model, max_tokens: 4000, messages: om }) })
         .then(function (j) { var c = j.choices && j.choices[0]; var t = c && c.message && c.message.content; if (Array.isArray(t)) t = t.map(function (x) { return x.text || ''; }).join(''); if (!t) throw new Error('Empty reply.'); return t; });
     }
     function aiLoadModels() {
@@ -2823,7 +2823,11 @@ label.button{display:inline-block;padding:9px 14px;border:1px solid var(--line);
     function aiParse(t) {
       var a = t.indexOf('{'), b = t.lastIndexOf('}'), o = null;
       if (a > -1 && b > a) { try { o = JSON.parse(t.slice(a, b + 1)); } catch (e) { o = null; } }
-      if (!o || typeof o.reply !== 'string') return { reply: t.trim() || '(empty reply)', meals: [], actions: [] };
+      if (!o || typeof o.reply !== 'string') {
+        var rm = /"reply"\s*:\s*"((?:[^"\\]|\\.)*)/.exec(t), rp = '';
+        if (rm) { var raw = rm[1].replace(/\\$/, ''); try { rp = JSON.parse('"' + raw + '"'); } catch (e) { rp = raw.replace(/\\n/g, '\n').replace(/\\"/g, '"'); } if (!/"\s*[,}]/.test(t.slice(t.indexOf(rm[0]) + rm[0].length - 1, t.indexOf(rm[0]) + rm[0].length + 2))) rp += '\n\n(…reply was cut off; ask again or say "continue")'; }
+        return { reply: rp || t.trim() || '(empty reply)', meals: [], actions: [] };
+      }
       var meals = (Array.isArray(o.meals) ? o.meals : []).slice(0, 10).map(function (m) { m = m || {}; var k = numIn(m.k, 0, 5000), pr = numIn(m.p, 0, 500); if (k === null || typeof m.n !== 'string') return null; return { n: m.n.slice(0, 40), k: Math.round(k), p: pr === null ? 0 : r1(pr) }; }).filter(Boolean);
       var acts = (Array.isArray(o.actions) ? o.actions : []).slice(0, 8).map(function (a) {
         a = a || {};
@@ -2843,7 +2847,7 @@ label.button{display:inline-block;padding:9px 14px;border:1px solid var(--line);
       if (a.type === 'mode') { ui.phaseMode = a.v; state.settings.phase = a.v; if (a.v === 'easy') state.settings.phaseDate = TODAY; commit(); render(); renderHome(); return 'Training mode set to ' + (a.v === 'auto' ? 'Auto' : PHASE_LABEL[a.v]) + '.'; }
       return '';
     }
-    function aiNl(s) { return esc(s).replace(/\n/g, '<br>'); }
+    function aiNl(s) { return esc(s).replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>').replace(/^\s*[-*•] /gm, '• ').replace(/\n/g, '<br>'); }
     function renderAI() {
       var box = $('#aiLog'); if (!box) return;
       var pv = aiProv(), has = !!aiKeyFor(pv), pr = PROV[pv]; $('#aiStatus').textContent = (has ? 'Key saved on this device for ' : 'No key yet for ') + pr.n + '.';
@@ -2867,7 +2871,7 @@ label.button{display:inline-block;padding:9px 14px;border:1px solid var(--line);
       text = (text || '').trim(); if (!text && !aiS.img) return; if (aiS.busy) return;
       if (!text) text = 'What is in this meal? Estimate calories and protein.';
       aiS.msgs.push({ role: 'user', text: text, hadImg: !!aiS.img }); aiS.busy = true; renderAI();
-      aiCall(text).then(function (raw) {
+      aiCall(text).catch(function (e) { if (/high demand|overload|try again|unavailable|429|503|rate/i.test((e && e.message) || '')) return new Promise(function (r) { setTimeout(r, 3000); }).then(function () { return aiCall(text); }); throw e; }).then(function (raw) {
         var o = aiParse(raw); aiS.msgs.push({ role: 'assistant', text: o.reply, reply: o.reply, raw: raw, meals: o.meals, actions: o.actions });
       }).catch(function (e) {
         var m = (e && e.message) || 'Request failed.'; if (/failed to fetch|networkerror|load failed/i.test(m)) m = 'Could not reach the AI service. Check your connection. This feature needs the installed web app (https), not the preview inside Claude. Some providers also block direct browser calls (CORS); try another provider.';
