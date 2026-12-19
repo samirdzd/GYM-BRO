@@ -237,6 +237,17 @@ details.how .check { min-width: 18px; text-align: center; }
   .form-grid { grid-template-columns: 1fr; }
 }
 
+.toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:#1f2a44;color:#fff;border:1px solid var(--accent);padding:10px 16px;border-radius:12px;z-index:130;max-width:90vw;font-size:14px}
+.altrow{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 0;border-top:1px solid var(--line)}
+.alts summary,.hs summary{cursor:pointer;color:var(--accent);font-weight:600;font-size:14px;margin-top:8px}
+.finishbar{margin-top:18px;text-align:center}.finishbar .primary{width:100%;padding:14px;font-size:16px}
+.done-card{margin-top:18px;padding:16px;border:1px solid var(--good);border-radius:14px;background:rgba(127,217,154,.08)}
+.hs-stats{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+.chip{display:inline-block;padding:3px 10px;border:1px solid var(--line);border-radius:999px;font-size:12px;color:var(--muted)}.chip strong{color:var(--text)}.chip.pr{border-color:#d4a017;color:#d4a017}
+.hx{padding:8px 0;border-top:1px solid var(--line)}
+.tut-group>summary{cursor:pointer;padding:8px 0}.tut-row.sub{margin-left:14px}
+.setrow input:disabled{opacity:.6}
+
 .errbar{position:fixed;top:0;left:0;right:0;z-index:120;background:#7a2d2d;color:#fff;padding:8px 14px;font-size:13px}
 .setrow{grid-template-columns:30px 1fr 1fr 50px 40px !important;gap:6px !important}
 .setrow input[type=text]{min-width:0}
@@ -290,6 +301,7 @@ label.button{display:inline-block;padding:9px 14px;border:1px solid var(--line);
         <a class="nav-item" href="#coach" data-view="coach"><svg viewBox="0 0 24 24"><path d="M12 3a6 6 0 0 0-4 10.5V17h8v-3.5A6 6 0 0 0 12 3zM9 21h6"/></svg>Coach</a>
         <a class="nav-item" href="#workout" data-view="workout"><svg viewBox="0 0 24 24"><path d="M6 7v10M3 9v6M18 7v10M21 9v6M6 12h12"/></svg>Workout</a>
         <a class="nav-item" href="#plan" data-view="plan"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>Plan</a>
+        <a class="nav-item" href="#history" data-view="history"><svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7M3 4v5h5M12 7v5l3 2"/></svg>History</a>
         <a class="nav-item" href="#progress" data-view="progress"><svg viewBox="0 0 24 24"><path d="M4 19V5M4 19h16M8 15l3-4 3 2 5-7"/></svg>Progress</a>
         <a class="nav-item" href="#body" data-view="body"><svg viewBox="0 0 24 24"><circle cx="12" cy="7" r="3"/><path d="M5 21c0-4 3-7 7-7s7 3 7 7"/></svg>Body &amp; Nutrition</a>
         <div class="nav-sep"></div>
@@ -347,7 +359,8 @@ label.button{display:inline-block;padding:9px 14px;border:1px solid var(--line);
                 <div class="seg" id="phases" role="group" aria-label="Program phase">
                   <button type="button" data-phase="auto" aria-pressed="true">Auto</button>
                   <button type="button" data-phase="reentry" aria-pressed="false">Re-entry</button>
-                  <button type="button" data-phase="full" aria-pressed="false">Full volume</button>
+                  <button type="button" data-phase="full" aria-pressed="false">Normal</button>
+                  <button type="button" data-phase="intense" aria-pressed="false">Intensive</button>
                   <button type="button" data-phase="easy" aria-pressed="false">Easier week</button>
                 </div>
               </div>
@@ -357,6 +370,7 @@ label.button{display:inline-block;padding:9px 14px;border:1px solid var(--line);
               </div>
             </div>
             <p class="small" id="weekInfo" style="margin:10px 0 0"></p>
+            <p class="note" id="autoWhy" style="margin:10px 0 0"></p>
           </div>
 
           <div class="card">
@@ -425,6 +439,14 @@ label.button{display:inline-block;padding:9px 14px;border:1px solid var(--line);
             </div>
             <p class="small" style="margin-top:16px">The upper-body groups receive the larger share because that is your stated priority. Arms also receive indirect work from chest and back exercises. The listed lower-body volume is a deliberately more modest starting allocation, not a universal optimum.</p>
           </div>
+        </section>
+
+        <!-- ============ HISTORY ============ -->
+        <section class="view stack" id="view-history" hidden>
+          <div class="view-head"><div><div class="eyebrow-sm">Everything you logged</div><h1>History</h1><p class="sub">Every session with its volume, records, effort and check-in, plus a per-exercise log. Nothing is deleted unless you delete it.</p></div></div>
+          <div class="grid four" id="histStats"></div>
+          <div class="seg" id="histTabs"><button type="button" data-htab="sessions" aria-pressed="true">Sessions</button><button type="button" data-htab="exercise" aria-pressed="false">By exercise</button></div>
+          <div class="stack" id="histBody"></div>
         </section>
 
         <!-- ============ PROGRESS ============ -->
@@ -843,9 +865,44 @@ label.button{display:inline-block;padding:9px 14px;border:1px solid var(--line);
 
     var EXMUSCLE = {}, EXBYID = {};
     ORDER.forEach(function (k) { MUSCLES[k].ex.forEach(function (e) { EXMUSCLE[e.id] = k; EXBYID[e.id] = e; }); });
+    /* Real alternatives for every exercise (same muscle, same sets and reps). eq = equipment needed; [] = none. */
+    var SUBS = {
+      bench: [{ n: 'Dumbbell Bench Press', eq: ['dumbbell', 'bench'] }, { n: 'Machine Chest Press', eq: ['machine'] }, { n: 'Weighted Push-Up', eq: [] }],
+      incdb: [{ n: 'Incline Machine Press', eq: ['machine'] }, { n: 'Incline Barbell Press', eq: ['barbell', 'bench'] }, { n: 'Feet-Elevated Push-Up', eq: [] }],
+      dips: [{ n: 'Machine Chest Press', eq: ['machine'] }, { n: 'Close-Grip Push-Up (weighted)', eq: [] }],
+      cfly: [{ n: 'Dumbbell Fly', eq: ['dumbbell', 'bench'] }, { n: 'Pec Deck Machine', eq: ['machine'] }],
+      incurl: [{ n: 'Cable Curl', eq: ['cable'] }, { n: 'Barbell Curl', eq: ['barbell'] }],
+      preach: [{ n: 'Spider Curl (dumbbells)', eq: ['dumbbell', 'bench'] }, { n: 'Machine Curl', eq: ['machine'] }],
+      hammer: [{ n: 'Rope Hammer Curl', eq: ['cable'] }, { n: 'Reverse Curl (barbell)', eq: ['barbell'] }],
+      squat: [{ n: 'Leg Press', eq: ['machine'] }, { n: 'Goblet Squat', eq: ['dumbbell'] }, { n: 'Bulgarian Split Squat', eq: ['dumbbell'] }],
+      rdl: [{ n: 'Dumbbell Romanian Deadlift', eq: ['dumbbell'] }, { n: 'Back Extension Machine', eq: ['machine'] }],
+      lcurl: [{ n: 'Cable Leg Curl', eq: ['cable'] }, { n: 'Nordic Curl (assisted)', eq: [] }],
+      lext: [{ n: 'Sissy Squat', eq: [] }, { n: 'Walking Lunge (dumbbells)', eq: ['dumbbell'] }],
+      calf: [{ n: 'Standing Dumbbell Calf Raise', eq: ['dumbbell'] }, { n: 'Single-Leg Bodyweight Calf Raise', eq: [] }],
+      pulldn: [{ n: 'Pull-Up / Assisted Pull-Up', eq: ['bodyweight'] }, { n: 'Machine Lat Pulldown', eq: ['machine'] }],
+      csrow: [{ n: 'One-Arm Dumbbell Row', eq: ['dumbbell', 'bench'] }, { n: 'Barbell Row', eq: ['barbell'] }],
+      scrow: [{ n: 'Machine Row', eq: ['machine'] }, { n: 'Dumbbell Row', eq: ['dumbbell'] }],
+      sapd: [{ n: 'Dumbbell Pullover', eq: ['dumbbell', 'bench'] }, { n: 'Machine Pullover', eq: ['machine'] }],
+      ohext: [{ n: 'Dumbbell Overhead Extension', eq: ['dumbbell'] }, { n: 'Skull Crusher (barbell)', eq: ['barbell', 'bench'] }],
+      pushdn: [{ n: 'Bench Dip', eq: ['bench'] }, { n: 'Close-Grip Push-Up', eq: [] }],
+      saext: [{ n: 'Dumbbell Kickback', eq: ['dumbbell'] }, { n: 'Single-Arm Dumbbell Overhead Extension', eq: ['dumbbell'] }],
+      shpress: [{ n: 'Machine Shoulder Press', eq: ['machine'] }, { n: 'Barbell Overhead Press', eq: ['barbell'] }],
+      latr: [{ n: 'Cable Lateral Raise', eq: ['cable'] }, { n: 'Machine Lateral Raise', eq: ['machine'] }],
+      rpd: [{ n: 'Reverse Pec Deck', eq: ['machine'] }, { n: 'Cable Reverse Fly', eq: ['cable'] }],
+      shrug: [{ n: 'Barbell Shrug', eq: ['barbell'] }, { n: 'Cable Shrug', eq: ['cable'] }]
+    };
+    var SUBLIST = {};
+    ORDER.forEach(function (k) { MUSCLES[k].ex.forEach(function (e) {
+      SUBLIST[e.id] = (SUBS[e.id] || []).map(function (x, i) {
+        var o = { id: e.id + '_s' + i, n: x.n, s: e.s, r: e.r, t: e.t, sub: true, base: e.id, eq: x.eq };
+        EXMUSCLE[o.id] = k; EXBYID[o.id] = o; return o;
+      });
+    }); });
+    function exList(k) { var out = []; MUSCLES[k].ex.forEach(function (e) { out.push(e); SUBLIST[e.id].forEach(function (x) { out.push(x); }); }); return out; }
 
     var LS_KEY = 'bro.state.v2';
-    var PHASE_LABEL = { reentry: 'Re-entry', full: 'Full volume', easy: 'Easier week' };
+    var PHASE_LABEL = { reentry: 'Re-entry', full: 'Normal', intense: 'Intensive', easy: 'Easier week' };
+    var PHASES = ['reentry', 'full', 'intense', 'easy'];
     var ACT = {
       sedentary: { f: 1.2,   l: 'Sedentary — little activity outside training (×1.2)' },
       light:     { f: 1.375, l: 'Light — 1–3 training days a week (×1.375)' },
@@ -900,8 +957,8 @@ label.button{display:inline-block;padding:9px 14px;border:1px solid var(--line);
     /* ---------- State ---------- */
     function blank() {
       return { v: 2, updated: 0, logs: {}, sc: {}, checkins: {}, start: null, profile: {}, weights: {}, measures: {},
-        schedule: JSON.parse(JSON.stringify(DEFAULT_SCHEDULE)), meals: {}, gyms: defaultGyms(), gym: 0,
-        settings: { restC: 150, restI: 105, autoRest: true, weekStart: 2, bar: 20, plates: [25, 20, 15, 10, 5, 2.5, 1.25], hideOnboard: false } };
+        schedule: JSON.parse(JSON.stringify(DEFAULT_SCHEDULE)), meals: {}, gyms: defaultGyms(), gym: 0, sw: {}, sess: {},
+        settings: { phase: 'auto', phaseDate: null, restC: 150, restI: 105, autoRest: true, weekStart: 2, bar: 20, plates: [25, 20, 15, 10, 5, 2.5, 1.25], hideOnboard: false } };
     }
     function sanitize(o) {
       var s = blank();
@@ -976,7 +1033,26 @@ label.button{display:inline-block;padding:9px 14px;border:1px solid var(--line);
         }).filter(Boolean);
         if (gy.length) { s.gyms = gy; var gi = parseInt(o.gym, 10); s.gym = gi >= 0 && gi < gy.length ? gi : 0; }
       }
+      if (o.sw && typeof o.sw === 'object') Object.keys(o.sw).forEach(function (d) {
+        if (!isKey(d) || !o.sw[d] || typeof o.sw[d] !== 'object') return;
+        Object.keys(o.sw[d]).forEach(function (id) {
+          var v = o.sw[d][id], b = EXBYID[id];
+          if (b && !b.sub && (v === 'orig' || (EXBYID[v] && EXBYID[v].base === id))) { if (!s.sw[d]) s.sw[d] = {}; s.sw[d][id] = v; }
+        });
+      });
+      if (o.sess && typeof o.sess === 'object') Object.keys(o.sess).forEach(function (d) {
+        var x = o.sess[d]; if (!isKey(d) || !x || typeof x !== 'object') return;
+        var r = {};
+        if (typeof x.start === 'number' && isFinite(x.start) && x.start > 0) r.start = x.start;
+        if (typeof x.end === 'number' && isFinite(x.end) && x.end > 0) r.end = x.end;
+        if (x.fin === true) r.fin = true;
+        if (Array.isArray(x.m)) r.m = ORDER.filter(function (k) { return x.m.indexOf(k) > -1; });
+        if (PHASES.indexOf(x.ph) > -1) r.ph = x.ph;
+        s.sess[d] = r;
+      });
       var st = o.settings && typeof o.settings === 'object' ? o.settings : {};
+      if (PHASES.indexOf(st.phase) > -1 || st.phase === 'auto') s.settings.phase = st.phase;
+      if (typeof st.phaseDate === 'string' && isKey(st.phaseDate)) s.settings.phaseDate = st.phaseDate;
       var rc = intIn(st.restC, 30, 600), ri = intIn(st.restI, 30, 600);
       if (rc) s.settings.restC = rc; if (ri) s.settings.restI = ri;
       if (st.autoRest === false) s.settings.autoRest = false;
@@ -1003,8 +1079,9 @@ label.button{display:inline-block;padding:9px 14px;border:1px solid var(--line);
       return blank();
     }
     var state = loadLocal();
-    var ui = { sel: [], phaseMode: 'auto', chartEx: 'bench', metric: 'load' };
+    var ui = { sel: [], phaseMode: 'auto', chartEx: 'bench', metric: 'load', hTab: 'sessions', hEx: 'bench', hN: 15 };
     var videoMeta = {};
+    var autoCache = null;
     function rebuildDays() {
       DAYS.length = 0;
       DAY_DEFS.forEach(function (def) {
@@ -1017,9 +1094,9 @@ label.button{display:inline-block;padding:9px 14px;border:1px solid var(--line);
 
     function prune() {
       var ds = Object.keys(state.logs).sort();
-      while (ds.length > 150) { var d = ds.shift(); delete state.logs[d]; delete state.sc[d]; }
+      while (ds.length > 900) { var d = ds.shift(); delete state.logs[d]; delete state.sc[d]; delete state.sess[d]; delete state.sw[d]; }
       var cs = Object.keys(state.checkins).sort();
-      while (cs.length > 150) delete state.checkins[cs.shift()];
+      while (cs.length > 900) delete state.checkins[cs.shift()];
       var ws = Object.keys(state.weights).sort();
       while (ws.length > 800) delete state.weights[ws.shift()];
       var ml = Object.keys(state.meals).sort();
@@ -1028,6 +1105,7 @@ label.button{display:inline-block;padding:9px 14px;border:1px solid var(--line);
       while (ms.length > 200) delete state.measures[ms.shift()];
     }
     function commit() {
+      autoCache = null;
       prune();
       state.updated = Date.now();
       lsSet(LS_KEY, state);
@@ -1110,11 +1188,12 @@ label.button{display:inline-block;padding:9px 14px;border:1px solid var(--line);
     }
     function currentPhase() {
       if (ui.phaseMode !== 'auto') return ui.phaseMode;
-      var w = weekState();
-      return (w.week && w.week <= 2) ? 'reentry' : 'full';
+      return autoMode().phase;
     }
     function setsFor(e) {
+      if (e.bonus) return 2;
       var p = currentPhase();
+      if (p === 'intense') return Math.min(10, e.s + 1);
       if (p === 'reentry') return Math.min(2, e.s);
       if (p === 'easy') return Math.ceil(e.s / 2);
       return e.s;
@@ -1127,21 +1206,29 @@ label.button{display:inline-block;padding:9px 14px;border:1px solid var(--line);
       return Math.min(10, Math.max(n, last + 1));
     }
     function effortFor(e) {
-      if (currentPhase() === 'reentry') return '2–3 RIR';
+      var p = currentPhase();
+      if (p === 'reentry') return '2–3 RIR';
+      if (p === 'easy') return '3+ RIR';
+      if (p === 'intense') return e.t === 'c' ? '1 RIR, last set 0' : 'last sets 0–1 RIR';
       return e.t === 'c' ? '1–2 RIR' : 'last set 0–1 RIR';
     }
     function restSec(t) { return t === 'c' ? state.settings.restC : state.settings.restI; }
     function restLabel(t) { var s = restSec(t); return Math.floor(s / 60) + ':' + pad(s % 60); }
     function weekInfoText() {
       var w = weekState();
-      var phaseTxt = (ui.phaseMode === 'auto' ? 'Auto: ' : 'Manual: ') + PHASE_LABEL[currentPhase()];
+      var phaseTxt = (ui.phaseMode === 'auto' ? 'Auto → ' : 'Manual: ') + PHASE_LABEL[currentPhase()];
       if (w.none) return 'Set a program start date in Settings to follow the 8-week plan automatically. Until then the full planned volume is shown.';
       if (w.future) return 'Your program starts in ' + w.future + ' day' + (w.future > 1 ? 's' : '') + '.';
       if (w.week === 8) return 'Week 8 of 8 · ' + phaseTxt + '. Review week: keep full volume unless fatigue is building; the easier week is optional.';
       if (w.week > 8) return 'Week ' + w.week + ' · ' + phaseTxt + '. Beyond the 8-week block: keep the exercise selection stable for 8–12 weeks, then reassess.';
       return 'Week ' + w.week + ' of 8 · ' + phaseTxt + '.';
     }
-    function renderWeekInfo() { $('#weekInfo').textContent = weekInfoText(); }
+    function renderWeekInfo() {
+      $('#weekInfo').textContent = weekInfoText();
+      var aw = $('#autoWhy'); if (!aw) return;
+      var p = currentPhase();
+      aw.innerHTML = '<strong>' + (ui.phaseMode === 'auto' ? 'Auto chose ' + PHASE_LABEL[p] : PHASE_LABEL[p] + ' (manual)') + ':</strong> ' + esc(phaseDesc(p)) + (ui.phaseMode === 'auto' ? ' <span class="small">Why: ' + esc(autoMode().why.join(' ')) + '</span>' : '');
+    }
     function weekAnchor() { return keyAdd('2026-01-04', state.settings.weekStart); } // 2026-01-04 is a Sunday
     function weekIdx(k) { return Math.floor(daysBetween(k, weekAnchor()) / 7); }
     function weekStartKey(k) { return keyAdd(k, -(((keyToDate(k).getDay() - state.settings.weekStart) + 7) % 7)); }
@@ -1229,7 +1316,7 @@ label.button{display:inline-block;padding:9px 14px;border:1px solid var(--line);
     }
     function recentPRs() {
       var out = [], cutoff = keyAdd(TODAY, -13);
-      ORDER.forEach(function (k) { MUSCLES[k].ex.forEach(function (e) {
+      ORDER.forEach(function (k) { exList(k).forEach(function (e) {
         var sets = allSets(e.id); if (!sets.length) return;
         var best = sets.reduce(function (a, b) { return b.e > a.e ? b : a; });
         var prior = bestE(e.id, cutoff);
@@ -1246,7 +1333,7 @@ label.button{display:inline-block;padding:9px 14px;border:1px solid var(--line);
         return '<button type="button" class="muscle" data-m="' + k + '" aria-pressed="false"><span class="m-en">' + MUSCLES[k].en + '</span><span class="m-sets">' + groupSets(k) + ' sets</span></button>';
       }).join('');
       $('#chartEx').innerHTML = ORDER.map(function (k) {
-        return '<optgroup label="' + MUSCLES[k].en + '">' + MUSCLES[k].ex.map(function (e) { return '<option value="' + e.id + '">' + esc(e.n) + '</option>'; }).join('') + '</optgroup>';
+        return '<optgroup label="' + MUSCLES[k].en + '">' + exList(k).map(function (e) { return '<option value="' + e.id + '">' + (e.sub ? '↳ ' : '') + esc(e.n) + '</option>'; }).join('') + '</optgroup>';
       }).join('');
       $('#pAct').innerHTML = Object.keys(ACT).map(function (k) { return '<option value="' + k + '">' + esc(ACT[k].l) + '</option>'; }).join('');
       $('#sWeekStart').innerHTML = DOW_NAMES.map(function (n, i) { return '<option value="' + i + '">' + n + '</option>'; }).join('');
@@ -1277,40 +1364,41 @@ label.button{display:inline-block;padding:9px 14px;border:1px solid var(--line);
       return '<div class="last">Last time (' + esc(fmtDate(l.date)) + '): ' + esc(txt) + ' <span class="hint">· ' + hint + '</span></div>';
     }
     function setRows(e, n) {
-      var saved = savedFor(e.id), prior = bestE(e.id, TODAY);
+      var saved = savedFor(e.id), prior = bestE(e.id, TODAY), fin = isFinished(), dis = fin ? ' disabled' : '', adv = advice(e, currentPhase() === 'intense');
       var h = '<div class="setrow head"><span>Set</span><span>kg</span><span>Reps</span><span>RIR</span><span>Done</span></div>';
       for (var i = 0; i < n; i++) {
         var s = saved[i] || {}, kg = parseFloat(s.kg), rp = parseInt(s.reps, 10);
         var pr = prior > 0 && kg > 0 && rp > 0 && kg * (1 + rp / 30) > prior + 0.01;
         h += '<div class="setrow' + (s.done ? ' is-done' : '') + '" data-ex="' + e.id + '" data-i="' + i + '" data-t="' + e.t + '">' +
           '<span class="n' + (pr ? ' pr' : '') + '"' + (pr ? ' title="New estimated 1RM record"' : '') + '>' + (i + 1) + '</span>' +
-          '<input type="text" inputmode="decimal" class="kg" placeholder="kg" aria-label="' + esc(e.n) + ' set ' + (i + 1) + ' load in kg" value="' + esc(s.kg || '') + '">' +
-          '<input type="text" inputmode="numeric" class="reps" placeholder="' + e.r + '" aria-label="' + esc(e.n) + ' set ' + (i + 1) + ' reps" value="' + esc(s.reps || '') + '">' +
-          '<input type="text" inputmode="numeric" maxlength="1" class="rir" placeholder="RIR" aria-label="' + esc(e.n) + ' set ' + (i + 1) + ' reps in reserve" value="' + esc(s.rir || '') + '">' +
-          '<input type="checkbox" class="done" aria-label="Set ' + (i + 1) + ' done"' + (s.done ? ' checked' : '') + '></div>';
+          '<input type="text" inputmode="decimal" class="kg"' + dis + ' placeholder="' + (adv && adv.tkg > 0 ? adv.tkg : 'kg') + '" aria-label="' + esc(e.n) + ' set ' + (i + 1) + ' load in kg" value="' + esc(s.kg || '') + '">' +
+          '<input type="text" inputmode="numeric" class="reps"' + dis + ' placeholder="' + (adv && adv.trep ? adv.trep : e.r) + '" aria-label="' + esc(e.n) + ' set ' + (i + 1) + ' reps" value="' + esc(s.reps || '') + '">' +
+          '<input type="text" inputmode="numeric" maxlength="1" class="rir"' + dis + ' placeholder="RIR" aria-label="' + esc(e.n) + ' set ' + (i + 1) + ' reps in reserve" value="' + esc(s.rir || '') + '">' +
+          '<input type="checkbox" class="done"' + dis + ' aria-label="Set ' + (i + 1) + ' done"' + (s.done ? ' checked' : '') + '></div>';
       }
       return '<div class="sets">' + h + '</div>' +
-        '<div class="setbtns"><button type="button" data-addset="' + e.id + '"' + (n >= 10 ? ' disabled' : '') + '>+ Add set</button>' +
-        '<button type="button" data-rmset="' + e.id + '"' + (n <= 1 ? ' disabled' : '') + '>− Remove last set</button></div>';
+        '<div class="setbtns"><button type="button" data-addset="' + e.id + '"' + (n >= 10 || fin ? ' disabled' : '') + '>+ Add set</button>' +
+        '<button type="button" data-rmset="' + e.id + '"' + (n <= 1 || fin ? ' disabled' : '') + '>− Remove last set</button></div>';
     }
     function guideHtml(e) {
+      if (e.sub) return '<p class="small" style="margin:8px 0 0">Substitute: control the lowering phase, keep the same sets and rep range, and stop 1–2 reps short of failure unless the plan says otherwise.</p>';
       var g = GUIDE[e.id]; if (!g) return '';
-      return '<details class="how"><summary>Technique &amp; substitutes</summary><ul class="checklist">' +
+      return '<details class="how"><summary>Technique</summary><ul class="checklist">' +
         '<li><span class="check">1</span><span><strong>Setup:</strong> ' + esc(g.setup) + '</span></li>' +
         '<li><span class="check">2</span><span><strong>Movement:</strong> ' + esc(g.move) + '</span></li>' +
-        '<li><span class="check">!</span><span><strong>Avoid:</strong> ' + esc(g.avoid) + '</span></li>' +
-        '<li><span class="check">↔</span><span><strong>No equipment?</strong> ' + esc(g.sub) + ' Keep the same sets and rep range.</span></li></ul></details>';
+        '<li><span class="check">!</span><span><strong>Avoid:</strong> ' + esc(g.avoid) + '</span></li></ul></details>';
     }
     function tutorialHtml(e) {
       if (videoMeta[e.id]) return '<details class="tut" data-vid="' + e.id + '"><summary>▶ Tutorial</summary><div class="tutbody small">Loading…</div></details>';
       return '<a class="addtut" href="#preferences" data-tutfor="' + e.id + '">+ Add a tutorial video</a>';
     }
-    function exHtml(e) {
-      var n = nSets(e);
-      return '<div class="ex"><div class="ex-head"><div><div class="ex-name">' + esc(e.n) + (e.alt ? ' <span class="small">' + esc(e.alt) + '</span>' : '') + '</div>' +
-        '<div class="ex-meta"><span class="pill main">' + n + ' × ' + e.r + '</span><span class="pill">Rest ' + restLabel(e.t) + '</span><span class="pill">' + effortFor(e) + '</span></div></div>' +
-        '<button type="button" class="rest-btn" data-rest="' + e.t + '" data-name="' + esc(e.n) + '">⏱ Rest</button></div>' +
-        lastHtml(e) + coachLineHtml(e) + availHtml(e) + setRows(e, n) + tutorialHtml(e) + guideHtml(e) + '</div>';
+    function exHtml(x) {
+      var n = nSets(x), base = x.sub ? EXBYID[x.base] : x;
+      return '<div class="ex" data-base="' + base.id + '"><div class="ex-head"><div><div class="ex-name">' + (x.bonus ? '<span class="tag">Bonus</span> ' : '') + esc(x.n) + (x.alt ? ' <span class="small">' + esc(x.alt) + '</span>' : '') + '</div>' +
+        (x.sub && !x.bonus ? '<div class="small">Substitute for ' + esc(base.n) + '</div>' : '') +
+        '<div class="ex-meta"><span class="pill main">' + n + ' × ' + x.r + '</span><span class="pill">Rest ' + restLabel(x.t) + '</span><span class="pill">' + effortFor(x) + '</span></div></div>' +
+        '<button type="button" class="rest-btn" data-rest="' + x.t + '" data-name="' + esc(x.n) + '">⏱ Rest</button></div>' +
+        lastHtml(x) + coachLineHtml(x) + altsHtml(base, x) + setRows(x, n) + tutorialHtml(x) + guideHtml(x) + '</div>';
     }
     function checkinHtml() {
       var c = state.checkins[TODAY] || {};
@@ -1333,13 +1421,13 @@ label.button{display:inline-block;padding:9px 14px;border:1px solid var(--line);
       if (!reasons.length) return '';
       return '<div class="note"><strong>Recovery suggestion:</strong> ' + reasons.join(' ') +
         ' The plan\'s rule is to reduce volume before adding more work. Consider the easier week (roughly half the sets) and check sleep, food and stress. ' +
-        (currentPhase() === 'easy' ? '' : '<br><button type="button" data-useeasy="1" style="margin-top:8px">Switch to easier week</button>') + '</div>';
+        (ui.phaseMode === 'easy' ? '' : '<br><button type="button" data-useeasy="1" style="margin-top:8px">Switch to easier week</button>') + '</div>';
     }
     function renderAlert() { $('#alert').innerHTML = alertHtml(); }
     function round25(x) { return Math.round(x / 2.5) * 2.5; }
     function rampHtml(keys) {
       var first = null;
-      keys.forEach(function (k) { MUSCLES[k].ex.forEach(function (e) { if (!first && e.t === 'c') first = e; }); });
+      keys.forEach(function (k) { dayEx(k).forEach(function (e) { if (!first && e.t === 'c') first = e; }); });
       if (!first) return '';
       var saved = savedFor(first.id), ref = 0;
       saved.forEach(function (s) { var v = parseFloat(s && s.kg); if (v > ref) ref = v; });
@@ -1360,10 +1448,9 @@ label.button{display:inline-block;padding:9px 14px;border:1px solid var(--line);
       if (!ui.sel.length) { box.innerHTML = '<div class="empty">Select a program day or one or more muscle groups above to see the exercises.</div>'; return; }
       var keys = ORDER.filter(function (k) { return ui.sel.indexOf(k) > -1; });
       var totalEx = 0, totalSets = 0;
-      keys.forEach(function (k) { MUSCLES[k].ex.forEach(function (e) { totalEx++; totalSets += nSets(e); }); });
+      keys.forEach(function (k) { dayEx(k).forEach(function (e) { totalEx++; totalSets += nSets(e); }); });
       var p = currentPhase();
-      var phaseNote = p === 'reentry' ? 'Re-entry: 2 working sets per exercise, 2–3 reps in reserve. Use “+ Add set” if you feel good.'
-        : p === 'easy' ? 'Optional easier week: roughly half the sets (rounded up per exercise). Use it only if fatigue is accumulating or performance is falling.' : 'Full planned volume.';
+      var phaseNote = phaseDesc(p) + (p === 'reentry' ? ' Use “+ Add set” if you feel good.' : '');
       var matched = DAYS.filter(function (d) { return sameSel(d.m, ui.sel); })[0];
       var custom = matched ? '' : '<p class="note" style="margin-top:12px">Custom selection. The plan\'s sessions are Chest + Biceps, Legs, Back + Triceps and Shoulders + Traps — training each muscle once per week keeps the weekly volume as planned.</p>';
       var html = '<div class="summary"><div class="stat"><span class="num">' + keys.length + '</span><span class="label">Muscle group' + (keys.length > 1 ? 's' : '') + '</span></div>' +
@@ -1375,11 +1462,11 @@ label.button{display:inline-block;padding:9px 14px;border:1px solid var(--line);
         '<li><span class="check">✓</span><span>Do progressively heavier warm-up sets before the first major lift.</span></li>' +
         '<li><span class="check">✓</span><span>Warm-up sets should prepare you, not fatigue you, and are not counted in the totals.</span></li></ul>' + rampHtml(keys) + '</details>';
       keys.forEach(function (k) {
-        var m = MUSCLES[k], gs = m.ex.reduce(function (a, e) { return a + nSets(e); }, 0);
-        html += '<div class="group"><div class="group-head"><h3>' + m.en + '</h3><span class="tag">' + gs + ' working sets</span></div>' + m.ex.map(exHtml).join('') +
+        var m = MUSCLES[k], dx = dayEx(k), gs = dx.reduce(function (a, e) { return a + nSets(e); }, 0);
+        html += '<div class="group"><div class="group-head"><h3>' + m.en + '</h3><span class="tag">' + gs + ' working sets</span></div>' + dx.map(exHtml).join('') +
           (m.why ? '<p class="small why">' + m.why + '</p>' : '') + (m.note ? '<p class="note">' + esc(m.note) + '</p>' : '') + '</div>';
       });
-      html += '<div class="checkin" id="checkin">' + checkinHtml() + '</div>';
+      html += '<div class="checkin" id="checkin">' + checkinHtml() + '</div>' + finishHtml();
       box.innerHTML = html;
     }
     function renderQuickWeigh() {
@@ -1543,7 +1630,7 @@ label.button{display:inline-block;padding:9px 14px;border:1px solid var(--line);
     function renderProgress() {
       var wb = weekBests(), rows = [], improved = 0, compared = 0, prRows = [];
       ORDER.forEach(function (k) {
-        MUSCLES[k].ex.forEach(function (e) {
+        exList(k).forEach(function (e) {
           var sets = allSets(e.id);
           if (sets.length) { var best = sets.reduce(function (a, b) { return b.e > a.e ? b : a; }); prRows.push('<tr><td><strong>' + esc(e.n) + '</strong></td><td>' + best.kg + ' kg × ' + best.reps + '</td><td>' + r1(best.e) + ' kg</td><td class="small">' + esc(fmtDate(best.d)) + '</td></tr>'); }
           var weeks = wb[e.id] ? Object.keys(wb[e.id]).map(Number).sort(function (a, b) { return a - b; }) : [];
@@ -1584,6 +1671,7 @@ label.button{display:inline-block;padding:9px 14px;border:1px solid var(--line);
       $('#wkRange').textContent = 'Training week ' + fmtDate(keys[0]) + ' – ' + fmtDate(keys[6]) + ' (' + weekLabel() + '). Sets ticked as done vs the plan for the current phase.';
       $('#weeklyVol').innerHTML = ORDER.map(function (k) {
         var planned = MUSCLES[k].ex.reduce(function (a, e) { return a + setsFor(e); }, 0);
+        planned = Math.max(planned, done[k]);
         totD += done[k]; totP += planned;
         return '<div class="volume-row vr2"><span class="name">' + MUSCLES[k].en + '</span><div class="bar"><span style="width:' + Math.min(100, Math.round(done[k] / planned * 100)) + '%"></span></div><span class="count">' + done[k] + '/' + planned + '</span></div>';
       }).join('');
@@ -1636,11 +1724,11 @@ label.button{display:inline-block;padding:9px 14px;border:1px solid var(--line);
       var w = dayWorkout(TODAY), hero = '';
       if (w) {
         var tot = 0, dn = 0, ex = 0;
-        w.m.forEach(function (k) { MUSCLES[k].ex.forEach(function (e) { ex++; tot += nSets(e); dn += savedFor(e.id).filter(function (s) { return s && s.done; }).length; }); });
+        w.m.forEach(function (k) { dayEx(k).forEach(function (e) { ex++; tot += nSets(e); dn += savedFor(e.id).filter(function (s) { return s && s.done; }).length; }); });
         var pct = tot ? Math.min(100, Math.round(dn / tot * 100)) : 0;
         hero = '<div class="eyebrow-sm">Today · ' + esc(w.name) + '</div><h2 class="hero-t">' + esc(focusOf(w)) + '</h2><p class="small">' + ex + ' exercises · ' + tot + ' working sets planned</p>' +
           '<div class="bar" style="margin:12px 0 6px"><span style="width:' + pct + '%"></span></div><p class="small" style="margin:0 0 12px">' + dn + ' of ' + tot + ' sets done</p>' +
-          '<button type="button" class="primary" data-open="' + w.id + '">' + (dn ? 'Continue workout' : 'Start workout') + ' →</button>';
+          (isFinished() ? '<p class="note good" style="margin:0 0 10px">Workout complete ✓ — saved to History.</p><button type="button" data-go="history">View in History</button>' : '<button type="button" class="primary" data-open="' + w.id + '">' + (dn ? 'Continue workout' : 'Start workout') + ' →</button>');
       } else {
         var nxt = null;
         for (var i = 1; i <= 7 && !nxt; i++) { var d = dayWorkout(keyAdd(TODAY, i)); if (d) nxt = { d: d, in: i }; }
@@ -1727,14 +1815,16 @@ label.button{display:inline-block;padding:9px 14px;border:1px solid var(--line);
       var ok = !!vdb;
       $('#tutCaps').textContent = ok ? 'Videos are stored on this device only (not uploaded anywhere), so they play offline. Any phone video works; shorter clips use less space.' :
         'Video storage is not available in this browser or view. Open the downloaded file in your phone or desktop browser to use tutorial videos.';
+      function row(e) {
+        var v = videoMeta[e.id];
+        return '<div class="tut-row' + (e.sub ? ' sub' : '') + '" id="tr-' + e.id + '"><div><div class="tut-name">' + (e.sub ? '↳ ' : '') + esc(e.n) + '</div><div>' +
+          (v ? '<span class="badge up">Video ✓</span> <span class="small">' + esc(v.name) + ' · ' + mb(v.size) + '</span>' : '<span class="small">No video yet</span>') + '</div><div class="small" id="tm-' + e.id + '"></div></div>' +
+          '<div class="tut-ctl">' + (ok ? '<label class="button" for="up-' + e.id + '">' + (v ? 'Replace video' : 'Choose video from phone') + '</label><input type="file" id="up-' + e.id + '" data-up="' + e.id + '" accept="video/*">' : '') +
+          (v ? '<button type="button" class="btn-ghost" data-dlvid="' + e.id + '">Download</button><button type="button" class="btn-ghost" data-rmtut="' + e.id + '">Remove</button>' : '') + '</div></div>';
+      }
       $('#tutList').innerHTML = ORDER.map(function (k) {
-        return '<div class="tut-group"><h4>' + MUSCLES[k].en + '</h4>' + MUSCLES[k].ex.map(function (e) {
-          var v = videoMeta[e.id];
-          return '<div class="tut-row" id="tr-' + e.id + '"><div><div class="tut-name">' + esc(e.n) + '</div><div>' +
-            (v ? '<span class="badge up">Video ✓</span> <span class="small">' + esc(v.name) + ' · ' + mb(v.size) + '</span>' : '<span class="small">No video yet</span>') + '</div><div class="small" id="tm-' + e.id + '"></div></div>' +
-            '<div class="tut-ctl">' + (ok ? '<label class="button" for="up-' + e.id + '">' + (v ? 'Replace video' : 'Choose video from phone') + '</label><input type="file" id="up-' + e.id + '" data-up="' + e.id + '" accept="video/*">' : '') +
-            (v ? '<button type="button" class="btn-ghost" data-dlvid="' + e.id + '">Download</button><button type="button" class="btn-ghost" data-rmtut="' + e.id + '">Remove</button>' : '') + '</div></div>';
-        }).join('') + '</div>';
+        var n = exList(k).filter(function (e) { return videoMeta[e.id]; }).length;
+        return '<details class="tut-group"><summary><strong>' + MUSCLES[k].en + '</strong> <span class="small">' + (n ? n + ' video' + (n > 1 ? 's' : '') : 'no videos') + '</span></summary>' + exList(k).map(row).join('') + '</details>';
       }).join('');
       try { if (navigator.storage && navigator.storage.estimate) navigator.storage.estimate().then(function (e) { if (e && e.usage != null && ok) $('#tutCaps').textContent += ' Storage used by this page: ' + mb(e.usage) + (e.quota ? ' of about ' + mb(e.quota) + ' available.' : '.'); }); } catch (e) {}
     }
@@ -1812,6 +1902,8 @@ label.button{display:inline-block;padding:9px 14px;border:1px solid var(--line);
       Object.keys(inc.weights).forEach(function (d) { state.weights[d] = inc.weights[d]; });
       Object.keys(inc.measures).forEach(function (d) { state.measures[d] = inc.measures[d]; });
       Object.keys(inc.meals).forEach(function (d) { state.meals[d] = inc.meals[d]; });
+      Object.keys(inc.sw).forEach(function (d) { state.sw[d] = inc.sw[d]; });
+      Object.keys(inc.sess).forEach(function (d) { state.sess[d] = inc.sess[d]; });
       if (obj.v === 2 && obj.data && obj.data.gyms) { state.gyms = inc.gyms; state.gym = inc.gym; }
       if (inc.start) state.start = inc.start;
       Object.keys(inc.profile).forEach(function (k) { state.profile[k] = inc.profile[k]; });
@@ -1836,7 +1928,7 @@ label.button{display:inline-block;padding:9px 14px;border:1px solid var(--line);
     function csvText() {
       var rows = [['date', 'muscle', 'exercise', 'set', 'kg', 'reps', 'rir', 'done', 'est_1rm_kg']];
       Object.keys(state.logs).filter(isKey).sort().forEach(function (d) {
-        ORDER.forEach(function (k) { MUSCLES[k].ex.forEach(function (e) {
+        ORDER.forEach(function (k) { exList(k).forEach(function (e) {
           (state.logs[d][e.id] || []).forEach(function (s, i) {
             if (!s || !(s.kg || s.reps || s.done)) return;
             var kg = parseFloat(s.kg), r = parseInt(s.reps, 10);
@@ -1848,8 +1940,8 @@ label.button{display:inline-block;padding:9px 14px;border:1px solid var(--line);
     }
 
     /* ---------- Views and routing ---------- */
-    var VIEWS = ['home', 'coach', 'workout', 'plan', 'progress', 'body', 'guide', 'evidence', 'preferences'];
-    var TITLES = { home: 'Home', coach: 'Coach', workout: 'Workout', plan: 'Plan', progress: 'Progress', body: 'Body & Nutrition', guide: 'Guide', evidence: 'Evidence', preferences: 'Settings' };
+    var VIEWS = ['home', 'coach', 'workout', 'plan', 'progress', 'history', 'body', 'guide', 'evidence', 'preferences'];
+    var TITLES = { home: 'Home', coach: 'Coach', history: 'History', workout: 'Workout', plan: 'Plan', progress: 'Progress', body: 'Body & Nutrition', guide: 'Guide', evidence: 'Evidence', preferences: 'Settings' };
     var currentView = null;
     function show(v) {
       currentView = v;
@@ -1859,6 +1951,7 @@ label.button{display:inline-block;padding:9px 14px;border:1px solid var(--line);
       document.body.classList.remove('nav-open');
       if (v === 'home') renderHome();
       if (v === 'coach') renderCoach();
+      if (v === 'history') renderHistory();
       if (v === 'progress') { renderProgress(); renderAnalytics(); }
       if (v === 'body') renderBody();
       if (v === 'preferences') { renderVideos(); renderInstall(); persistInfo(); renderGyms(); var b = $('#exportBox'); if (b) b.value = exportText(); }
@@ -1872,6 +1965,7 @@ label.button{display:inline-block;padding:9px 14px;border:1px solid var(--line);
       if (currentView === 'progress') renderProgress();
       if (currentView === 'preferences') { renderVideos(); renderInstall(); }
       if (currentView === 'progress') renderAnalytics();
+      if (currentView === 'history') renderHistory();
       var b = $('#exportBox'); if (b) b.value = exportText();
     }
     function select(keys, thenGo) { ui.sel = ORDER.filter(function (k) { return keys.indexOf(k) > -1; }); render(); if (thenGo) goto('workout'); }
@@ -1911,6 +2005,9 @@ label.button{display:inline-block;padding:9px 14px;border:1px solid var(--line);
       return state.logs[TODAY][id];
     }
     function saveSet(row, patch) {
+      if (isFinished()) return;
+      var se = state.sess[TODAY];
+      if (!se || !se.start) { var ph = ui.phaseMode === 'auto' ? autoMode().phase : null; se = sessObj(TODAY); se.start = Date.now(); se.m = ui.sel.slice(); if (ph) se.ph = ph; }
       var id = row.dataset.ex, i = parseInt(row.dataset.i, 10), arr = ensureSets(id);
       var cur = arr[i] || { kg: '', reps: '', rir: '', done: false };
       for (var k in patch) cur[k] = patch[k];
@@ -1932,17 +2029,17 @@ label.button{display:inline-block;padding:9px 14px;border:1px solid var(--line);
       if (t.closest('#menuBtn')) { document.body.classList.toggle('nav-open'); return; }
       if ((b = t.closest('#muscles .muscle'))) { var k = b.dataset.m, i = ui.sel.indexOf(k); if (i > -1) ui.sel.splice(i, 1); else ui.sel.push(k); select(ui.sel, false); return; }
       if ((b = t.closest('#presets .preset'))) { var d = findDay(b.dataset.day); select(sameSel(d.m, ui.sel) ? [] : d.m, false); return; }
-      if ((b = t.closest('#phases button'))) { ui.phaseMode = b.dataset.phase; render(); renderHome(); return; }
+      if ((b = t.closest('#phases button'))) { if (isFinished()) { toast('Reopen the session to change the mode.'); return; } ui.phaseMode = b.dataset.phase; state.settings.phase = ui.phaseMode; state.settings.phaseDate = TODAY; commit(); render(); renderHome(); return; }
       if ((b = t.closest('#metricSeg button'))) { ui.metric = b.dataset.metric; renderChart(); return; }
       if ((b = t.closest('.rest-btn'))) { startTimer(restSec(b.dataset.rest), b.dataset.name); return; }
-      if ((b = t.closest('[data-addset]'))) { var e1 = EXBYID[b.dataset.addset]; setCount(e1.id, nSets(e1) + 1); commit(); renderResults(); return; }
+      if ((b = t.closest('[data-addset]'))) { if (isFinished()) return; var e1 = effById(b.dataset.addset); setCount(e1.id, nSets(e1) + 1); commit(); renderResults(); return; }
       if ((b = t.closest('[data-rmset]'))) {
-        var e2 = EXBYID[b.dataset.rmset], n2 = nSets(e2);
+        if (isFinished()) return; var e2 = effById(b.dataset.rmset), n2 = nSets(e2);
         if (n2 > 1) { setCount(e2.id, n2 - 1); var arr = ensureSets(e2.id); arr.length = Math.min(arr.length, n2 - 1); commit(); renderResults(); }
         return;
       }
       if ((b = t.closest('[data-ci]'))) { var c = state.checkins[TODAY] || (state.checkins[TODAY] = {}); c[b.dataset.ci] = b.dataset.v; commit(); $('#checkin').innerHTML = checkinHtml(); renderAlert(); return; }
-      if ((b = t.closest('[data-useeasy]'))) { ui.phaseMode = 'easy'; render(); renderHome(); return; }
+      if ((b = t.closest('[data-useeasy]'))) { ui.phaseMode = 'easy'; state.settings.phase = 'easy'; state.settings.phaseDate = TODAY; commit(); render(); renderHome(); return; }
       if ((b = t.closest('[data-open]'))) { select(findDay(b.dataset.open).m, true); return; }
       if ((b = t.closest('.day-card[data-day]'))) { select(findDay(b.dataset.day).m, true); return; }
       if ((b = t.closest('[data-go]'))) { goto(b.dataset.go); return; }
@@ -1951,7 +2048,7 @@ label.button{display:inline-block;padding:9px 14px;border:1px solid var(--line);
       if ((b = t.closest('[data-sched-reset]'))) { state.schedule = JSON.parse(JSON.stringify(DEFAULT_SCHEDULE)); afterSchedule(); return; }
       if ((b = t.closest('[data-tutfor]'))) {
         var id3 = b.dataset.tutfor;
-        setTimeout(function () { var row = $('#tr-' + id3); if (row) { row.classList.add('hl'); row.scrollIntoView({ behavior: 'smooth', block: 'center' }); } }, 150);
+        setTimeout(function () { var row = $('#tr-' + id3); if (row) { var dt = row.closest('details'); if (dt) dt.open = true; row.classList.add('hl'); row.scrollIntoView({ behavior: 'smooth', block: 'center' }); } }, 200);
         return;
       }
       if ((b = t.closest('[data-rmw]'))) { delete state.weights[b.dataset.rmw]; commit(); renderBody(); renderQuickWeigh(); renderProgress(); renderHome(); return; }
@@ -1966,8 +2063,8 @@ label.button{display:inline-block;padding:9px 14px;border:1px solid var(--line);
         case 'qwSave': if (saveWeight(TODAY, $('#qwKg').value, $('#qwInfo'))) $('#qwKg').value = ''; break;
         case 'wSave': if (saveWeight($('#wDate').value, $('#wKg').value, $('#wMsg'))) $('#wKg').value = ''; break;
         case 'mSave': saveMeasures(); break;
-        case 'clearLog': armed(t, "Clear today's log", function () { delete state.logs[TODAY]; delete state.sc[TODAY]; commit(); renderResults(); renderHome(); }); break;
-        case 'clearAll': armed(t, 'Clear workout & weight history', function () { state.logs = {}; state.sc = {}; state.checkins = {}; state.weights = {}; state.measures = {}; state.meals = {}; commit(); renderAll(); setMsg('History cleared.'); }); break;
+        case 'clearLog': armed(t, "Clear today's log", function () { delete state.logs[TODAY]; delete state.sc[TODAY]; delete state.sess[TODAY]; delete state.sw[TODAY]; commit(); renderResults(); renderHome(); }); break;
+        case 'clearAll': armed(t, 'Clear workout & weight history', function () { state.logs = {}; state.sc = {}; state.sess = {}; state.sw = {}; state.checkins = {}; state.weights = {}; state.measures = {}; state.meals = {}; commit(); renderAll(); setMsg('History cleared.'); }); break;
         case 'copyBtn': {
           var bx = $('#exportBox'); bx.value = exportText();
           var fallback = function () { try { bx.focus(); bx.select(); setMsg(document.execCommand('copy') ? 'Backup copied.' : 'Select the text above and copy it manually.'); } catch (e) { setMsg('Select the text above and copy it manually.'); } };
@@ -2042,6 +2139,250 @@ label.button{display:inline-block;padding:9px 14px;border:1px solid var(--line);
     });
     window.addEventListener('hashchange', route);
 
+    /* ---------- Toast ---------- */
+    var toastT = null;
+    function toast(t) { var el = $('#toast'); if (!el) return; el.textContent = t; el.hidden = false; clearTimeout(toastT); toastT = setTimeout(function () { el.hidden = true; }, 3500); }
+
+    /* ---------- Day change (app left open overnight) ---------- */
+    function presetToday() {
+      var dow0 = new Date().getDay(), todays = DAYS.filter(function (d) { return d.dow === dow0; })[0];
+      if (todays) { $('#today').textContent = 'Today is ' + DOW_NAMES[dow0] + ' — ' + todays.name + ' is preselected.'; ui.sel = ORDER.filter(function (k) { return todays.m.indexOf(k) > -1; }); }
+      else $('#today').textContent = 'Today is a scheduled recovery day. Pick a session to preview it, or keep today easy.';
+    }
+    function refreshToday() {
+      var n = dateKey(new Date()); if (n === TODAY) return;
+      var old = TODAY; TODAY = n; autoCache = null; ui.sel = [];
+      if ((ui.phaseMode === 'easy' || ui.phaseMode === 'reentry')) ui.phaseMode = 'auto';
+      ['wDate', 'mDate', 'jDate'].forEach(function (id) { var el = $('#' + id); if (el && el.value === old) el.value = n; });
+      stopTimer(); presetToday(); renderAll();
+    }
+    document.addEventListener('visibilitychange', function () { if (!document.hidden) refreshToday(); });
+    setInterval(refreshToday, 60000);
+
+    /* ---------- Substitutes (real alternatives) ---------- */
+    function swapFor(id) { var m = state.sw[TODAY]; return m ? m[id] : undefined; }
+    function firstAvailSub(e) { var l = SUBLIST[e.id]; for (var i = 0; i < l.length; i++) if (avail(l[i])) return l[i]; return null; }
+    function effective(e) {
+      var sv = swapFor(e.id);
+      if (sv && sv !== 'orig' && EXBYID[sv] && EXBYID[sv].base === e.id) return EXBYID[sv];
+      if (!sv && !avail(e)) { var s = firstAvailSub(e); if (s) return s; }
+      return e;
+    }
+    function hasLogged(id) { return savedFor(id).some(function (s) { return s && (s.kg || s.reps || s.done); }); }
+    function bonusFor(k) {
+      var used = {}; MUSCLES[k].ex.forEach(function (e) { used[effective(e).id] = 1; });
+      var list = MUSCLES[k].ex.slice().reverse(), i, j, s;
+      for (i = 0; i < list.length; i++) for (j = 0; j < SUBLIST[list[i].id].length; j++) { s = SUBLIST[list[i].id][j]; if (!used[s.id] && hasLogged(s.id)) return Object.assign({}, s, { s: 2, bonus: true }); }
+      if (currentPhase() !== 'intense') return null;
+      for (i = 0; i < list.length; i++) for (j = 0; j < SUBLIST[list[i].id].length; j++) { s = SUBLIST[list[i].id][j]; if (!used[s.id] && avail(s)) return Object.assign({}, s, { s: 2, bonus: true }); }
+      return null;
+    }
+    function dayEx(k) { var out = MUSCLES[k].ex.map(effective), b = bonusFor(k); if (b) out.push(b); return out; }
+    function effById(id) {
+      for (var i = 0; i < ORDER.length; i++) { var l = dayEx(ORDER[i]); for (var j = 0; j < l.length; j++) if (l[j].id === id) return l[j]; }
+      return EXBYID[id];
+    }
+    function altsHtml(base, x) {
+      var list = SUBLIST[base.id]; if (!list.length || x.bonus) return '';
+      var missing = !avail(base), cur = x.sub ? x.id : null, fin = isFinished();
+      var rows = list.map(function (s) {
+        var ok = avail(s), isCur = cur === s.id;
+        return '<div class="altrow"><span>' + esc(s.n) + ' <span class="small">(' + (s.eq.length ? esc(s.eq.join(' + ')) : 'no equipment') + ')</span></span>' +
+          (isCur ? '<span class="badge up">In use</span>' : ok ? '<button type="button" data-swap="' + base.id + '|' + s.id + '"' + (fin ? ' disabled' : '') + '>Use today</button>' : '<span class="small">not available</span>') + '</div>';
+      }).join('');
+      var back = cur ? '<div class="btnrow"><button type="button" class="btn-ghost" data-swap="' + base.id + '|orig"' + (fin ? ' disabled' : '') + '>Use original (' + esc(base.n) + ')</button></div>' : '';
+      var warn = missing ? '<p class="note" style="margin:8px 0">' + esc(base.n) + ' needs ' + esc(missingEq(base).join(', ')) + ', which is not in “' + esc(gymNow().name) + '”.' + (cur ? ' A substitute is in use.' : ' Pick a substitute below.') + '</p>' : '';
+      return '<details class="alts"' + (missing && !cur ? ' open' : '') + '><summary>Substitutes' + (cur ? ' · using ' + esc(x.n) : '') + '</summary>' + warn + rows + back +
+        '<p class="small" style="margin:8px 0 0">Same sets and rep range. Substitutes keep their own history, so loads are never mixed with the original lift.</p></details>';
+    }
+    function doSwap(val) {
+      var p = val.split('|'), base = EXBYID[p[0]]; if (!base || base.sub) return;
+      if (isFinished()) { toast('Reopen the session to change exercises.'); return; }
+      var cur = effective(base);
+      if (hasLogged(cur.id)) { toast('Clear or finish this exercise\'s sets first — they are logged under ' + cur.n + '.'); return; }
+      if (!state.sw[TODAY]) state.sw[TODAY] = {};
+      state.sw[TODAY][base.id] = p[1] === 'orig' ? 'orig' : p[1];
+      commit(); renderResults(); renderHome();
+    }
+
+    /* ---------- Session finish ---------- */
+    function sessObj(d) { return state.sess[d] || (state.sess[d] = {}); }
+    function isFinished() { var s = state.sess[TODAY]; return !!(s && s.fin); }
+    function validSet(s) { return !!s && (s.done === true || (s.kg !== '' && s.reps !== '')); }
+    function prInfo() {
+      // chronological pass: which exercises set a new est. 1RM on each date
+      var best = {}, out = {}, dates = Object.keys(state.logs).filter(isKey).sort();
+      dates.forEach(function (d) {
+        Object.keys(state.logs[d]).forEach(function (id) {
+          if (!EXMUSCLE[id]) return;
+          var dayBest = 0;
+          (state.logs[d][id] || []).forEach(function (s) { if (!validSet(s)) return; var kg = parseFloat(s.kg), r = parseInt(s.reps, 10); if (kg > 0 && r > 0) dayBest = Math.max(dayBest, kg * (1 + r / 30)); });
+          if (!dayBest) return;
+          if (best[id] && dayBest > best[id] + 0.01) { (out[d] = out[d] || []).push(id); }
+          best[id] = Math.max(best[id] || 0, dayBest);
+        });
+      });
+      return out;
+    }
+    function sessionStats(d, prs) {
+      var day = state.logs[d] || {}, sets = 0, ton = 0, rirs = [], exs = [], se = state.sess[d] || {};
+      ORDER.forEach(function (k) { exList(k).forEach(function (e) {
+        var arr = (day[e.id] || []).filter(validSet); if (!arr.length) return;
+        var vol = 0, best = 0;
+        arr.forEach(function (s) { sets++; var kg = parseFloat(s.kg), r = parseInt(s.reps, 10); if (kg > 0 && r > 0) { ton += kg * r; vol += kg * r; best = Math.max(best, kg * (1 + r / 30)); } if (s.rir !== '' && s.rir !== undefined) rirs.push(+s.rir); });
+        exs.push({ e: e, sets: day[e.id].filter(function (s) { return s && (s.kg || s.reps || s.done); }), vol: Math.round(vol), e1: best });
+      }); });
+      var dur = se.start && se.end && se.end > se.start ? Math.round((se.end - se.start) / 60000) : null;
+      return { sets: sets, ton: Math.round(ton), exs: exs, rir: rirs.length ? r1(rirs.reduce(function (a, b) { return a + b; }, 0) / rirs.length) : null, dur: dur && dur < 300 ? dur : null, prs: (prs || prInfo())[d] || [], fin: !!se.fin };
+    }
+    function finishHtml() {
+      if (isFinished()) {
+        var st = sessionStats(TODAY);
+        return '<div class="done-card"><h3 style="margin:0 0 6px">Session complete ✓</h3><div class="hs-stats">' + chips(st) + '</div>' +
+          '<p class="small" style="margin:10px 0 0">Saved to History. Inputs are locked so nothing changes by accident.</p>' +
+          '<div class="btnrow"><button type="button" data-go="history">Open History</button><button type="button" class="btn-ghost" id="reopenBtn">Reopen session</button></div></div>';
+      }
+      return '<div class="finishbar"><button type="button" class="primary" id="finishBtn">✓ Finish workout</button><p class="small" style="margin:8px 0 0">Closes the session, stops the timer and saves the summary to History.</p></div>';
+    }
+    function chips(st, extra) {
+      var c = ['<span class="chip"><strong>' + st.sets + '</strong> sets</span>', '<span class="chip"><strong>' + st.ton.toLocaleString('en-US') + '</strong> kg volume</span>', '<span class="chip"><strong>' + st.exs.length + '</strong> exercises</span>'];
+      if (st.rir !== null) c.push('<span class="chip">avg RIR <strong>' + st.rir + '</strong></span>');
+      if (st.dur) c.push('<span class="chip"><strong>' + st.dur + '</strong> min</span>');
+      if (st.prs.length) c.push('<span class="chip pr"><strong>' + st.prs.length + '</strong> new record' + (st.prs.length > 1 ? 's' : '') + '</span>');
+      return c.join('') + (extra || '');
+    }
+
+    /* ---------- Auto mode (uses your recorded data) ---------- */
+    function computeAuto() {
+      var w = weekState();
+      if (w.week && w.week <= 2) return { phase: 'reentry', why: ['Weeks 1–2 are re-entry: lower volume while joints and tendons readapt.'] };
+      var rd = readiness(), c = state.checkins[TODAY] || {};
+      if (c.pain === 'yes') return { phase: 'easy', why: ['You reported joint or sharp pain today.'] };
+      if (rd && rd.score < 50) return { phase: 'easy', why: ['Readiness is ' + rd.score + '/100 (' + (rd.why.join(', ') || 'low') + ').'] };
+      if (alertHtml()) return { phase: 'easy', why: ['Your last two check-ins showed building fatigue.'] };
+      var sel = ui.sel, rec = recovery().filter(function (o) { return sel.indexOf(o.k) > -1 && o.pct !== null && o.pct < 70; });
+      if (rec.length) return { phase: 'full', why: [MUSCLES[rec[0].k].en + ' is still recovering (~' + rec[0].pct + '%), so no extra volume today.'] };
+      var ds = decisions(), ups = ds.filter(function (a) { return a.kind === 'up'; }).length, tp = trendPct(), rr = recentRir(true);
+      var good = (!rd || rd.score >= 75) && (tp === null || tp >= 0);
+      if (good && (ups >= 1 || (rr !== null && rr >= 2.5))) {
+        var why = [];
+        if (ups) why.push(ups + ' exercise' + (ups > 1 ? 's are' : ' is') + ' ready for more load.');
+        if (rr !== null && rr >= 2.5) why.push('Recent sets finished with about ' + r1(rr) + ' reps in reserve — room to push.');
+        if (rd) why.push('Readiness ' + rd.score + '/100.');
+        return { phase: 'intense', why: why };
+      }
+      return { phase: 'full', why: [ds.length ? 'Progress is steady, so the planned volume applies.' : 'Not enough logged history yet, so the planned volume applies.'] };
+    }
+    function autoMode() {
+      var sv = state.sess[TODAY];
+      if (sv && sv.ph) return { phase: sv.ph, why: ['Chosen when you started today and kept for the whole session.'] };
+      var key = TODAY + ':' + ui.sel.join(',');
+      if (autoCache && autoCache.k === key) return autoCache.v;
+      var v = computeAuto(); autoCache = { k: key, v: v }; return v;
+    }
+    function phaseDesc(p) {
+      return p === 'reentry' ? 'Re-entry: 2 working sets per exercise, 2–3 reps in reserve.' :
+        p === 'easy' ? 'Easier session: about half the sets, stop well short of failure.' :
+        p === 'intense' ? 'Intensive: +1 set per exercise, a bonus exercise per muscle group, last set near failure, and heavier targets from your history.' : 'Normal: the planned sets and reps.';
+    }
+
+    /* ---------- History ---------- */
+    function sessionLabel(d) {
+      var se = state.sess[d] || {}, m = se.m && se.m.length ? se.m : null, day = state.logs[d] || {};
+      if (!m) { var set = {}; Object.keys(day).forEach(function (id) { if (EXMUSCLE[id]) set[EXMUSCLE[id]] = 1; }); m = ORDER.filter(function (k) { return set[k]; }); }
+      var dd = DAY_DEFS.filter(function (x) { return sameSel(x.m, m); })[0];
+      return dd ? focusOf(dd) : m.map(function (k) { return MUSCLES[k].en; }).join(' + ');
+    }
+    function histCard(d, prs) {
+      var st = sessionStats(d, prs), c = state.checkins[d] || {}, w = state.weights[d], kc = (state.meals[d] || []).reduce(function (a, m) { return a + m.k; }, 0);
+      var wd = ''; try { wd = keyToDate(d).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }); } catch (e) { wd = d; }
+      var extra = (w ? '<span class="chip">body <strong>' + w + '</strong> kg</span>' : '') + (kc ? '<span class="chip"><strong>' + Math.round(kc) + '</strong> kcal eaten</span>' : '');
+      var det = st.exs.map(function (x) {
+        return '<div class="hx"><div class="hx-h"><strong>' + esc(x.e.n) + '</strong>' + (prs[d] && prs[d].indexOf(x.e.id) > -1 ? ' <span class="chip pr">record</span>' : '') + '</div><div class="small">' +
+          x.sets.map(function (s) { return (s.kg ? s.kg + '×' : '') + (s.reps || '?') + (s.rir !== '' && s.rir !== undefined ? '@' + s.rir : '') + (s.done ? '' : '*'); }).join(' · ') +
+          (x.e1 ? ' · est. 1RM ' + r1(x.e1) + ' kg' : '') + (x.vol ? ' · ' + x.vol.toLocaleString('en-US') + ' kg volume' : '') + '</div></div>';
+      }).join('');
+      var ci = ['perf', 'sleep', 'sore', 'pain'].filter(function (k) { return c[k]; }).map(function (k) { return k + ': ' + c[k]; }).join(' · ');
+      return '<article class="card hs"><div class="day-top"><strong>' + esc(wd) + '</strong><span class="tag">' + esc(sessionLabel(d)) + '</span></div><div class="hs-stats">' + chips(st, extra) + '</div>' +
+        '<details><summary>Details</summary>' + det + (ci ? '<p class="small" style="margin:8px 0 0">Check-in — ' + esc(ci) + '</p>' : '') + (c.note ? '<p class="small" style="margin:6px 0 0">Note: ' + esc(c.note) + '</p>' : '') +
+        '<p class="small" style="margin:8px 0 0">* = set not ticked as done.</p><div class="btnrow"><button type="button" class="btn-ghost" data-hdel="' + d + '">Delete session</button></div></details></article>';
+    }
+    function histDates() {
+      return Object.keys(state.logs).filter(isKey).filter(function (d) { return Object.keys(state.logs[d]).some(function (id) { return EXMUSCLE[id] && (state.logs[d][id] || []).some(validSet); }); }).sort().reverse();
+    }
+    function renderHistory() {
+      var box = $('#histBody'); if (!box) return;
+      var dates = histDates(), prs = prInfo(), totSets = 0, totTon = 0, totPR = 0, durs = [];
+      dates.forEach(function (d) { var s = sessionStats(d, prs); totSets += s.sets; totTon += s.ton; totPR += s.prs.length; if (s.dur) durs.push(s.dur); });
+      $('#histStats').innerHTML = '<div class="stat"><span class="num">' + dates.length + '</span><span class="label">Sessions logged</span></div>' +
+        '<div class="stat"><span class="num">' + totSets + '</span><span class="label">Total sets</span></div>' +
+        '<div class="stat"><span class="num sm">' + (totTon >= 10000 ? Math.round(totTon / 1000) + ' t' : totTon.toLocaleString('en-US') + ' kg') + '</span><span class="label">Total volume</span></div>' +
+        '<div class="stat"><span class="num">' + totPR + '</span><span class="label">Records set' + (durs.length ? ' · avg ' + Math.round(durs.reduce(function (a, b) { return a + b; }, 0) / durs.length) + ' min' : '') + '</span></div>';
+      $$('#histTabs button').forEach(function (b) { b.setAttribute('aria-pressed', b.dataset.htab === ui.hTab ? 'true' : 'false'); });
+      if (ui.hTab === 'exercise') {
+        var rows = [], prev = null;
+        Object.keys(state.logs).filter(isKey).sort().forEach(function (d) {
+          var arr = (state.logs[d][ui.hEx] || []).filter(validSet); if (!arr.length) return;
+          var best = 0, vol = 0; arr.forEach(function (s) { var kg = parseFloat(s.kg), r = parseInt(s.reps, 10); if (kg > 0 && r > 0) { best = Math.max(best, kg * (1 + r / 30)); vol += kg * r; } });
+          var dl = prev && best && prev ? (best - prev >= 0 ? '+' : '') + r1(best - prev) + ' kg' : '—'; if (best) prev = best;
+          rows.push('<tr><td>' + esc(fmtDate(d)) + '</td><td class="small">' + esc(arr.map(function (s) { return (s.kg ? s.kg + '×' : '') + s.reps + (s.rir !== '' && s.rir !== undefined ? '@' + s.rir : ''); }).join(' · ')) + '</td><td>' + (best ? r1(best) : '—') + '</td><td>' + Math.round(vol).toLocaleString('en-US') + '</td><td>' + dl + '</td></tr>');
+        });
+        box.innerHTML = '<div class="card"><label class="f" for="hEx">Exercise</label><select id="hEx">' + exOptions(ui.hEx) + '</select>' +
+          (rows.length ? '<div class="table-wrap" style="margin-top:12px"><table><thead><tr><th>Date</th><th>Sets (kg×reps@RIR)</th><th>Est. 1RM</th><th>Volume</th><th>Change</th></tr></thead><tbody>' + rows.reverse().join('') + '</tbody></table></div>' : '<div class="empty" style="margin-top:12px">No logged sets for this exercise yet.</div>') + '</div>';
+        return;
+      }
+      if (!dates.length) { box.innerHTML = '<div class="empty">Your finished and logged sessions will appear here, with volume, records and check-ins.</div>'; return; }
+      var n = ui.hN || 15;
+      box.innerHTML = dates.slice(0, n).map(function (d) { return histCard(d, prs); }).join('') + (dates.length > n ? '<div class="btnrow"><button type="button" id="histMore">Show older sessions (' + (dates.length - n) + ')</button></div>' : '');
+    }
+    function exOptions(sel) {
+      return ORDER.map(function (k) {
+        return '<optgroup label="' + MUSCLES[k].en + '">' + exList(k).map(function (e) { return '<option value="' + e.id + '"' + (e.id === sel ? ' selected' : '') + '>' + (e.sub ? '↳ ' : '') + esc(e.n) + '</option>'; }).join('') + '</optgroup>';
+      }).join('');
+    }
+    function deleteSession(d) {
+      delete state.logs[d]; delete state.sc[d]; delete state.sess[d]; delete state.sw[d];
+      commit(); renderAll(); renderHistory();
+    }
+    function plateauDecisions() {
+      var out = [], we = weekE();
+      Object.keys(we).forEach(function (id) {
+        var ws = Object.keys(we[id]).map(Number).sort(function (a, b) { return a - b; });
+        if (ws.length < 4) return;
+        var last3 = ws.slice(-3), earlier = ws.slice(0, -3), mxL = Math.max.apply(null, last3.map(function (w) { return we[id][w]; })), mxE = Math.max.apply(null, earlier.map(function (w) { return we[id][w]; }));
+        if (mxL <= mxE * 1.005 && last3[2] >= weekIdx(TODAY) - 2) {
+          var e = EXBYID[id], base = e.sub ? EXBYID[e.base] : e, alt = SUBLIST[base.id].filter(function (s) { return s.id !== id && avail(s); })[0];
+          out.push({ e: e, date: keyAdd(weekAnchor(), last3[2] * 7), kind: 'hold', act: 'Plateau — vary it', data: 'best est. 1RM ' + r1(mxL) + ' kg over the last 3 weeks vs ' + r1(mxE) + ' kg before',
+            why: 'No improvement in 3 training weeks. Try an easier week first; if it persists, run ' + (alt ? alt.n : 'a substitute') + ' for 3–4 weeks and come back.' });
+        }
+      });
+      return out;
+    }
+    function fillTarget(id) {
+      var x = effById(id), a = x && advice(x); if (!a || !a.tkg) return;
+      $$('.setrow[data-ex="' + id + '"]').forEach(function (row) {
+        var kg = row.querySelector('.kg'); if (kg.value === '') { kg.value = a.tkg; saveSet(row, { kg: String(a.tkg) }); }
+      });
+      refreshPR(id);
+    }
+
+    document.addEventListener('click', function (ev) {
+      var t = ev.target, b; if (!t.closest) return;
+      if ((b = t.closest('[data-swap]'))) { doSwap(b.dataset.swap); return; }
+      if ((b = t.closest('[data-fill]'))) { fillTarget(b.dataset.fill); return; }
+      if ((b = t.closest('[data-htab]'))) { ui.hTab = b.dataset.htab; renderHistory(); return; }
+      if ((b = t.closest('[data-hdel]'))) { var d = b.dataset.hdel; armed(b, 'Delete session', function () { deleteSession(d); }); return; }
+      if (t.closest('#histMore')) { ui.hN = (ui.hN || 15) + 15; renderHistory(); return; }
+      if (t.closest('#finishBtn')) {
+        if (!sessionStats(TODAY).sets) { toast('Tick at least one set as done before finishing.'); return; }
+        stopTimer(); var se = sessObj(TODAY); se.fin = true; se.end = Date.now(); se.m = ui.sel.slice(); commit(); render(); renderHome(); renderHistory(); return;
+      }
+      if (t.closest('#reopenBtn')) { var s2 = sessObj(TODAY); delete s2.fin; delete s2.end; commit(); render(); renderHome(); return; }
+    });
+    document.addEventListener('change', function (ev) {
+      if (ev.target.id === 'hEx') { ui.hEx = ev.target.value; renderHistory(); }
+    });
+
     /* ---------- Error bar (so a failure is visible, never silent) ---------- */
     function showErr(e) {
       try { var b = $('#errBar'); if (b) { b.hidden = false; b.textContent = 'Something went wrong: ' + (e && e.message ? e.message : e) + '. Your data is safe. Try reloading.'; } } catch (x) {}
@@ -2050,8 +2391,9 @@ label.button{display:inline-block;padding:9px 14px;border:1px solid var(--line);
 
     /* ---------- Equipment profiles & substitution ---------- */
     function gymNow() { return state.gyms[state.gym] || state.gyms[0]; }
-    function avail(e) { var g = gymNow(); return (EQ_REQ[e.id] || []).every(function (r) { return g.eq.indexOf(r) > -1; }); }
-    function missingEq(e) { var g = gymNow(); return (EQ_REQ[e.id] || []).filter(function (r) { return g.eq.indexOf(r) < 0; }); }
+    function reqOf(e) { return e.eq !== undefined ? e.eq : (EQ_REQ[e.id] || []); }
+    function avail(e) { var g = gymNow(); return reqOf(e).every(function (r) { return g.eq.indexOf(r) > -1; }); }
+    function missingEq(e) { var g = gymNow(); return reqOf(e).filter(function (r) { return g.eq.indexOf(r) < 0; }); }
     function availHtml(e) {
       if (avail(e)) return '';
       var alts = MUSCLES[EXMUSCLE[e.id]].ex.filter(function (x) { return x.id !== e.id && avail(x); }).map(function (x) { return x.n; });
@@ -2074,23 +2416,25 @@ label.button{display:inline-block;padding:9px 14px;border:1px solid var(--line);
 
     /* ---------- Progressive overload assistant ---------- */
     function loStart(e) { return parseInt(e.r.split('–')[0], 10); }
-    function advice(e) {
+    function advice(e, intense) {
       var l = lastTime(e.id); if (!l) return null;
       var sets = l.sets, top = topRep(e.r), lo = loStart(e), kgs = sets.map(function (s) { return parseFloat(s.kg) || 0; }), mx = Math.max.apply(null, kgs);
       var rirs = sets.filter(function (s) { return s.rir !== '' && s.rir !== undefined; }).map(function (s) { return +s.rir; });
       var avgR = rirs.length ? rirs.reduce(function (a, b) { return a + b; }, 0) / rirs.length : null;
+      var avgRep = sets.reduce(function (a, s) { return a + (parseInt(s.reps, 10) || 0); }, 0) / sets.length;
       var allTop = sets.every(function (s) { return parseInt(s.reps, 10) >= top; }), anyLow = sets.some(function (s) { return parseInt(s.reps, 10) < lo; });
       var step = e.t === 'c' ? 2.5 : 1.25, data = sets.map(function (s) { return (s.kg ? s.kg + '×' : '') + s.reps + (s.rir !== '' && s.rir !== undefined ? '@' + s.rir : ''); }).join(', ');
       var out = { e: e, date: l.date, data: data };
-      if (allTop && avgR !== null && avgR < 1) { out.act = 'Repeat ' + mx + ' kg'; out.why = 'Every set hit ' + top + '+ reps but with almost nothing left (avg RIR ' + r1(avgR) + '). Repeat once with 1–2 RIR before adding load.'; out.kind = 'hold'; }
-      else if (allTop) { out.act = mx > 0 ? 'Try ' + r1(mx + step) + ' kg' : 'Add a small load'; out.why = 'Every set reached the top of the ' + e.r + ' range' + (avgR !== null ? ' with ' + r1(avgR) + ' reps in reserve' : '') + '. A small increase (' + step + ' kg) keeps progress steady.'; out.kind = 'up'; }
-      else if (anyLow) { out.act = mx > 0 ? 'Drop to ~' + r1(Math.round(mx * 0.95 / 1.25) * 1.25) + ' kg' : 'Lower the load'; out.why = 'At least one set fell below ' + lo + ' reps. Reduce the load about 5% and rebuild reps inside ' + e.r + '.'; out.kind = 'down'; }
-      else { out.act = 'Keep ' + (mx > 0 ? mx + ' kg' : 'the load') + ', add reps'; out.why = 'You were inside the ' + e.r + ' range. Aim for +1 rep on each set; raise the load only when every set reaches ' + top + '.'; out.kind = 'same'; }
+      if (allTop && avgR !== null && avgR < 1) { out.act = 'Repeat ' + mx + ' kg'; out.why = 'Every set hit ' + top + '+ reps but with almost nothing left (avg RIR ' + r1(avgR) + '). Repeat once with 1–2 RIR before adding load.'; out.kind = 'hold'; out.tkg = mx; out.trep = top; }
+      else if (allTop) { out.act = mx > 0 ? 'Try ' + r1(mx + step) + ' kg' : 'Add a small load'; out.why = 'Every set reached the top of the ' + e.r + ' range' + (avgR !== null ? ' with ' + r1(avgR) + ' reps in reserve' : '') + '. A small increase (' + step + ' kg) keeps progress steady.'; out.kind = 'up'; out.tkg = mx > 0 ? r1(mx + step) : 0; out.trep = lo; }
+      else if (anyLow) { var dn = r1(Math.round(mx * 0.95 / 1.25) * 1.25); out.act = mx > 0 ? 'Drop to ~' + dn + ' kg' : 'Lower the load'; out.why = 'At least one set fell below ' + lo + ' reps. Reduce the load about 5% and rebuild reps inside ' + e.r + '.'; out.kind = 'down'; out.tkg = mx > 0 ? dn : 0; out.trep = lo; }
+      else { var tr = Math.min(top, Math.round(avgRep) + (intense ? 2 : 1)); out.act = 'Keep ' + (mx > 0 ? mx + ' kg' : 'the load') + ', aim for ' + tr + ' reps'; out.why = 'You were inside the ' + e.r + ' range. Aim for ' + tr + ' reps' + (intense ? ' (intensive day: push a little harder)' : ' (+1)') + '; raise the load only when every set reaches ' + top + '.'; out.kind = 'same'; out.tkg = mx; out.trep = tr; }
       return out;
     }
     function coachLineHtml(e) {
-      var a = advice(e); if (!a) return '';
-      return '<div class="coachline ' + a.kind + '"><strong>Coach:</strong> ' + esc(a.act) + ' <span class="small">— ' + esc(a.why) + '</span></div>';
+      var a = advice(e, currentPhase() === 'intense'); if (!a) return '';
+      return '<div class="coachline ' + a.kind + '"><strong>Coach:</strong> ' + esc(a.act) + ' <span class="small">— ' + esc(a.why) + '</span>' +
+        (a.tkg > 0 && !isFinished() ? '<div><button type="button" class="btn-ghost" data-fill="' + e.id + '">Fill target load (' + a.tkg + ' kg)</button></div>' : '') + '</div>';
     }
     function smartRest(row) {
       var base = restSec(row.dataset.t), rir = row.querySelector('.rir').value, note = '';
@@ -2130,7 +2474,7 @@ label.button{display:inline-block;padding:9px 14px;border:1px solid var(--line);
       ORDER.forEach(function (k) {
         var per = {}, wk = 0, cut = keyAdd(TODAY, -6);
         Object.keys(state.logs).filter(isKey).forEach(function (d) {
-          var n = 0; MUSCLES[k].ex.forEach(function (e) { (state.logs[d][e.id] || []).forEach(function (s) { if (s && s.done) n++; }); });
+          var n = 0; exList(k).forEach(function (e) { (state.logs[d][e.id] || []).forEach(function (s) { if (s && s.done) n++; }); });
           if (n) { per[d] = n; if (d >= cut) wk += n; }
         });
         var ds = Object.keys(per).sort(), last = ds[ds.length - 1];
@@ -2170,14 +2514,15 @@ label.button{display:inline-block;padding:9px 14px;border:1px solid var(--line);
       });
       return vals.length ? vals.reduce(function (a, b) { return a + b; }, 0) / vals.length * 100 : null;
     }
-    function recentRir() {
+    function recentRir(excludeToday) {
       var cut = keyAdd(TODAY, -13), v = [];
-      Object.keys(state.logs).filter(isKey).forEach(function (d) { if (d < cut) return; Object.keys(state.logs[d]).forEach(function (id) { (state.logs[d][id] || []).forEach(function (s) { if (s && s.done && s.rir !== '' && s.rir !== undefined) v.push(+s.rir); }); }); });
+      Object.keys(state.logs).filter(isKey).forEach(function (d) { if (d < cut || (excludeToday && d >= TODAY)) return; Object.keys(state.logs[d]).forEach(function (id) { (state.logs[d][id] || []).forEach(function (s) { if (s && s.done && s.rir !== '' && s.rir !== undefined) v.push(+s.rir); }); }); });
       return v.length ? v.reduce(function (a, b) { return a + b; }, 0) / v.length : null;
     }
     function decisions() {
       var out = [], cut = keyAdd(TODAY, -14);
-      ORDER.forEach(function (k) { MUSCLES[k].ex.forEach(function (e) { var a = advice(e); if (a && a.date >= cut) out.push(a); }); });
+      ORDER.forEach(function (k) { exList(k).forEach(function (e) { var a = advice(e, false); if (a && a.date >= cut) out.push(a); }); });
+      out = out.concat(plateauDecisions());
       out.sort(function (a, b) { return (b.kind === 'up') - (a.kind === 'up') || (a.date < b.date ? 1 : -1); });
       return out;
     }
@@ -2186,8 +2531,9 @@ label.button{display:inline-block;padding:9px 14px;border:1px solid var(--line);
       $('#coachStats').innerHTML = '<div class="stat"><span class="num">' + (tp === null ? '—' : (tp > 0 ? '+' : '') + r1(tp) + '%') + '</span><span class="label">Performance trend (est. 1RM, latest vs previous week)</span></div>' +
         '<div class="stat"><span class="num">' + (rr === null ? '—' : 'RIR ' + r1(rr)) + '</span><span class="label">Recent effort, last 14 days</span></div>' +
         '<div class="stat"><span class="num">' + (rd ? rd.score : '—') + '</span><span class="label">Readiness today</span></div>';
-      $('#coachReady').innerHTML = rd ? '<p style="margin:0"><strong>' + rd.score + ' / 100</strong> — ' + esc(rd.label) + '</p><p class="small" style="margin:6px 0 0">Based on: ' + esc(rd.why.join(', ') || 'neutral answers') + '.</p>' :
-        '<p class="small" style="margin:0">Answer today\'s session check-in in Workout (sleep, soreness, pain) to get a readiness score.</p><div class="btnrow"><button type="button" data-go="workout">Open check-in</button></div>';
+      var am = ui.phaseMode === 'auto' ? autoMode() : null, modeTxt = '<p class="small" style="margin:8px 0 0">Training mode today: <strong>' + PHASE_LABEL[currentPhase()] + '</strong>' + (am ? ' (auto) — ' + esc(am.why.join(' ')) : ' (manual)') + '</p>';
+      $('#coachReady').innerHTML = (rd ? '<p style="margin:0"><strong>' + rd.score + ' / 100</strong> — ' + esc(rd.label) + '</p><p class="small" style="margin:6px 0 0">Based on: ' + esc(rd.why.join(', ') || 'neutral answers') + '.</p>' :
+        '<p class="small" style="margin:0">Answer today\'s session check-in in Workout (sleep, soreness, pain) to get a readiness score.</p><div class="btnrow"><button type="button" data-go="workout">Open check-in</button></div>') + modeTxt;
       var ds = decisions(), html = '';
       ds.slice(0, 8).forEach(function (a) { html += '<div class="decision ' + a.kind + '"><div class="day-top"><strong>' + esc(a.e.n) + '</strong><span class="tag">' + esc(a.act) + '</span></div><p class="small" style="margin:6px 0 0">' + esc(a.why) + '</p><p class="small" style="margin:4px 0 0">Based on ' + esc(fmtDate(a.date)) + ': ' + esc(a.data) + '</p></div>'; });
       var rec = recovery().filter(function (o) { return o.pct !== null && o.pct < 70; }).sort(function (a, b) { return a.pct - b.pct; })[0];
@@ -2265,9 +2611,9 @@ label.button{display:inline-block;padding:9px 14px;border:1px solid var(--line);
     function restoreVideos(files) {
       var ok = 0, skipped = 0, jobs = [];
       Array.prototype.forEach.call(files, function (f) {
-        var m = /^bro-([a-z]+)--/.exec(f.name || '');
+        var m = /^bro-([a-z0-9_]+)--/.exec(f.name || '');
         if (!m || !EXBYID[m[1]] || !vdb || (f.type && f.type.indexOf('video/') !== 0)) { skipped++; return; }
-        var nm = f.name.replace(/^bro-[a-z]+--/, '');
+        var nm = f.name.replace(/^bro-[a-z0-9_]+--/, '');
         jobs.push(vReq(vTx('readwrite').put({ blob: f, name: nm, size: f.size, type: f.type || '' }, m[1])).then(function () { videoMeta[m[1]] = { name: nm, size: f.size }; ok++; }, function () { skipped++; }));
       });
       Promise.all(jobs).then(function () { renderVideos(); renderResults(); renderHome(); vidMsg('Restored ' + ok + ' video' + (ok === 1 ? '' : 's') + (skipped ? '; skipped ' + skipped + ' (use the files this app downloaded, named bro-…)' : '') + '.'); });
@@ -2360,9 +2706,10 @@ label.button{display:inline-block;padding:9px 14px;border:1px solid var(--line);
     step(renderSelectors);
     step(function () { renderSchedule(); renderProgram(); });
     step(loadInputs);
-    var dow0 = new Date().getDay(), todays = DAYS.filter(function (d) { return d.dow === dow0; })[0];
-    if (todays) { $('#today').textContent = 'Today is ' + DOW_NAMES[dow0] + ' — ' + todays.name + ' is preselected.'; ui.sel = ORDER.filter(function (k) { return todays.m.indexOf(k) > -1; }); }
-    else $('#today').textContent = 'Today is a scheduled recovery day. Pick a session to preview it, or keep today easy.';
+    var ph0 = state.settings.phase;
+    if ((ph0 === 'easy' || ph0 === 'reentry') && state.settings.phaseDate !== TODAY) ph0 = 'auto';
+    ui.phaseMode = (PHASES.indexOf(ph0) > -1) ? ph0 : 'auto';
+    presetToday();
     setSync('local');
     step(renderAll);
     step(route);
