@@ -286,6 +286,10 @@ label.button{display:inline-block;padding:9px 14px;border:1px solid var(--line);
 .sp-logo{font-size:44px;font-weight:900;letter-spacing:6px;color:var(--accent)}.sp-t{font-size:20px;font-weight:700;margin-top:6px}.sp-s{color:var(--muted);font-size:13px}
 #installBtn{margin-bottom:8px;width:100%}
 .badge.new{background:rgba(120,140,255,.18)}
+.dropline{display:grid;grid-template-columns:auto 1fr 1fr 34px;gap:6px;align-items:center;margin:-2px 0 8px 36px}
+.dropline input[type=text]{min-width:0}
+.dropbtn{background:none;border:0;color:var(--muted,#8a94a8);font-size:.78rem;padding:2px 0 8px 36px;text-align:left;cursor:pointer}
+.dropx{padding:4px 8px}
 .ailog{max-height:55vh;overflow-y:auto;display:flex;flex-direction:column;gap:8px}
 .aib{padding:10px 12px;border-radius:12px;max-width:92%;line-height:1.45;overflow-wrap:anywhere}
 .aib.me{align-self:flex-end;background:rgba(120,140,255,.2)}.aib.bot{align-self:flex-start;background:var(--panel-2);border:1px solid var(--line)}
@@ -985,7 +989,7 @@ label.button{display:inline-block;padding:9px 14px;border:1px solid var(--line);
     /* ---------- State ---------- */
     function blank() {
       return { v: 2, updated: 0, logs: {}, sc: {}, checkins: {}, start: null, profile: {}, weights: {}, measures: {},
-        schedule: JSON.parse(JSON.stringify(DEFAULT_SCHEDULE)), meals: {}, gyms: defaultGyms(), gym: 0, sw: {}, sess: {},
+        schedule: JSON.parse(JSON.stringify(DEFAULT_SCHEDULE)), meals: {}, gyms: defaultGyms(), gym: 0, sw: {}, sess: {}, tg: {}, ax: {}, cn: {},
         settings: { phase: 'auto', phaseDate: null, restC: 150, restI: 105, autoRest: true, weekStart: 2, bar: 20, plates: [25, 20, 15, 10, 5, 2.5, 1.25], hideOnboard: false } };
     }
     function sanitize(o) {
@@ -1001,7 +1005,8 @@ label.button{display:inline-block;padding:9px 14px;border:1px solid var(--line);
             var kg = (typeof x.kg === 'string' || typeof x.kg === 'number') ? String(x.kg) : '';
             var reps = (typeof x.reps === 'string' || typeof x.reps === 'number') ? String(x.reps) : '';
             var rir = (typeof x.rir === 'string' || typeof x.rir === 'number') ? String(x.rir) : '';
-            return { kg: cleanNum(kg) === null ? '' : kg.replace(',', '.'), reps: /^\d{0,3}$/.test(reps) ? reps : '', rir: /^[0-5]$/.test(rir) ? rir : '', done: x.done === true };
+            var dk = (typeof x.dk === 'string' || typeof x.dk === 'number') ? String(x.dk) : '', dr = (typeof x.dr === 'string' || typeof x.dr === 'number') ? String(x.dr) : '';
+            return { kg: cleanNum(kg) === null ? '' : kg.replace(',', '.'), reps: /^\d{0,3}$/.test(reps) ? reps : '', rir: /^[0-5]$/.test(rir) ? rir : '', done: x.done === true, dk: cleanNum(dk) === null ? '' : dk.replace(',', '.'), dr: /^\d{0,3}$/.test(dr) ? dr : '' };
           });
           if (!s.logs[d]) s.logs[d] = {};
           s.logs[d][id] = arr;
@@ -1068,6 +1073,16 @@ label.button{display:inline-block;padding:9px 14px;border:1px solid var(--line);
           if (b && !b.sub && (v === 'orig' || (EXBYID[v] && EXBYID[v].base === id))) { if (!s.sw[d]) s.sw[d] = {}; s.sw[d][id] = v; }
         });
       });
+      if (o.tg && typeof o.tg === 'object') Object.keys(o.tg).forEach(function (d) {
+        if (!isKey(d) || !o.tg[d] || typeof o.tg[d] !== 'object') return;
+        Object.keys(o.tg[d]).forEach(function (id) { var v = o.tg[d][id], kg = v && numIn(v.kg, 0, 500), rp = v && intIn(v.reps, 1, 100); if (EXMUSCLE[id] && kg !== null && kg !== undefined && rp) { if (!s.tg[d]) s.tg[d] = {}; s.tg[d][id] = { kg: r1(kg), reps: rp }; } });
+      });
+      if (o.ax && typeof o.ax === 'object') Object.keys(o.ax).forEach(function (d) {
+        if (!isKey(d) || !Array.isArray(o.ax[d])) return;
+        var l = o.ax[d].slice(0, 6).map(function (x) { var n = x && intIn(x.s, 1, 10); return (x && EXMUSCLE[x.id] && n) ? { id: x.id, s: n } : null; }).filter(Boolean);
+        if (l.length) s.ax[d] = l;
+      });
+      if (o.cn && typeof o.cn === 'object') Object.keys(o.cn).forEach(function (d) { if (isKey(d) && typeof o.cn[d] === 'string' && o.cn[d]) s.cn[d] = o.cn[d].slice(0, 300); });
       if (o.sess && typeof o.sess === 'object') Object.keys(o.sess).forEach(function (d) {
         var x = o.sess[d]; if (!isKey(d) || !x || typeof x !== 'object') return;
         var r = {};
@@ -1122,7 +1137,7 @@ label.button{display:inline-block;padding:9px 14px;border:1px solid var(--line);
 
     function prune() {
       var ds = Object.keys(state.logs).sort();
-      while (ds.length > 900) { var d = ds.shift(); delete state.logs[d]; delete state.sc[d]; delete state.sess[d]; delete state.sw[d]; }
+      while (ds.length > 900) { var d = ds.shift(); delete state.logs[d]; delete state.sc[d]; delete state.sess[d]; delete state.sw[d]; delete state.tg[d]; delete state.ax[d]; delete state.cn[d]; }
       var cs = Object.keys(state.checkins).sort();
       while (cs.length > 900) delete state.checkins[cs.shift()];
       var ws = Object.keys(state.weights).sort();
@@ -1220,6 +1235,7 @@ label.button{display:inline-block;padding:9px 14px;border:1px solid var(--line);
     }
     function setsFor(e) {
       if (e.bonus) return 2;
+      if (e.xtra) return e.s;
       var p = currentPhase();
       if (p === 'intense') return Math.min(10, e.s + 1);
       if (p === 'reentry') return Math.min(2, e.s);
@@ -1391,6 +1407,14 @@ label.button{display:inline-block;padding:9px 14px;border:1px solid var(--line);
       var hint = all ? 'Top of the range on every set — try a small load increase.' : 'Keep the load and aim to add reps within ' + e.r + '.';
       return '<div class="last">Last time (' + esc(fmtDate(l.date)) + '): ' + esc(txt) + ' <span class="hint">· ' + hint + '</span></div>';
     }
+    function dropHtml(e, i, s, fin) {
+      var has = !!(s.dk || s.dr), key = e.id + ':' + i;
+      if (has || (ui.dropOpen && ui.dropOpen[key])) return '<div class="dropline" data-ex="' + e.id + '" data-i="' + i + '"><span class="small">↓ Drop</span>' +
+        '<input type="text" inputmode="decimal" class="dk"' + (fin ? ' disabled' : '') + ' placeholder="kg" aria-label="' + esc(e.n) + ' set ' + (i + 1) + ' drop load" value="' + esc(s.dk || '') + '">' +
+        '<input type="text" inputmode="numeric" class="dr"' + (fin ? ' disabled' : '') + ' placeholder="reps" aria-label="' + esc(e.n) + ' set ' + (i + 1) + ' drop reps" value="' + esc(s.dr || '') + '">' +
+        '<button type="button" class="dropx" data-dropx="' + key + '"' + (fin ? ' disabled' : '') + ' aria-label="Remove drop">✕</button></div>';
+      return fin ? '' : '<button type="button" class="dropbtn" data-drop="' + key + '">↓ add drop set</button>';
+    }
     function setRows(e, n) {
       var saved = savedFor(e.id), prior = bestE(e.id, TODAY), fin = isFinished(), dis = fin ? ' disabled' : '', adv = advice(e, currentPhase() === 'intense');
       var h = '<div class="setrow head"><span>Set</span><span>kg</span><span>Reps</span><span>RIR</span><span>Done</span></div>';
@@ -1402,7 +1426,7 @@ label.button{display:inline-block;padding:9px 14px;border:1px solid var(--line);
           '<input type="text" inputmode="decimal" class="kg"' + dis + ' placeholder="' + (adv && adv.tkg > 0 ? adv.tkg : 'kg') + '" aria-label="' + esc(e.n) + ' set ' + (i + 1) + ' load in kg" value="' + esc(s.kg || '') + '">' +
           '<input type="text" inputmode="numeric" class="reps"' + dis + ' placeholder="' + (adv && adv.trep ? adv.trep : e.r) + '" aria-label="' + esc(e.n) + ' set ' + (i + 1) + ' reps" value="' + esc(s.reps || '') + '">' +
           '<input type="text" inputmode="numeric" maxlength="1" class="rir"' + dis + ' placeholder="RIR" aria-label="' + esc(e.n) + ' set ' + (i + 1) + ' reps in reserve" value="' + esc(s.rir || '') + '">' +
-          '<input type="checkbox" class="done"' + dis + ' aria-label="Set ' + (i + 1) + ' done"' + (s.done ? ' checked' : '') + '></div>';
+          '<input type="checkbox" class="done"' + dis + ' aria-label="Set ' + (i + 1) + ' done"' + (s.done ? ' checked' : '') + '></div>' + dropHtml(e, i, s, fin);
       }
       return '<div class="sets">' + h + '</div>' +
         '<div class="setbtns"><button type="button" data-addset="' + e.id + '"' + (n >= 10 || fin ? ' disabled' : '') + '>+ Add set</button>' +
@@ -1422,7 +1446,7 @@ label.button{display:inline-block;padding:9px 14px;border:1px solid var(--line);
     }
     function exHtml(x) {
       var n = nSets(x), base = x.sub ? EXBYID[x.base] : x;
-      return '<div class="ex" data-base="' + base.id + '"><div class="ex-head"><div><div class="ex-name">' + (x.bonus ? '<span class="tag">Bonus</span> ' : '') + esc(x.n) + (x.alt ? ' <span class="small">' + esc(x.alt) + '</span>' : '') + '</div>' +
+      return '<div class="ex" data-base="' + base.id + '"><div class="ex-head"><div><div class="ex-name">' + (x.bonus ? '<span class="tag">Bonus</span> ' : '') + (x.xtra ? '<span class="tag">Coach pick</span> ' : '') + esc(x.n) + (x.alt ? ' <span class="small">' + esc(x.alt) + '</span>' : '') + '</div>' +
         (x.sub && !x.bonus ? '<div class="small">Substitute for ' + esc(base.n) + '</div>' : '') +
         '<div class="ex-meta"><span class="pill main">' + n + ' × ' + x.r + '</span><span class="pill">Rest ' + restLabel(x.t) + '</span><span class="pill">' + effortFor(x) + '</span></div></div>' +
         '<button type="button" class="rest-btn" data-rest="' + x.t + '" data-name="' + esc(x.n) + '">⏱ Rest</button></div>' +
@@ -1494,6 +1518,7 @@ label.button{display:inline-block;padding:9px 14px;border:1px solid var(--line);
         html += '<div class="group"><div class="group-head"><h3>' + m.en + '</h3><span class="tag">' + gs + ' working sets</span></div>' + dx.map(exHtml).join('') +
           (m.why ? '<p class="small why">' + m.why + '</p>' : '') + (m.note ? '<p class="note">' + esc(m.note) + '</p>' : '') + '</div>';
       });
+      if (state.cn[TODAY]) html = html.replace('<details class="warm">', '<div class="note" style="margin:10px 0"><strong>AI Coach note:</strong> ' + esc(state.cn[TODAY]) + '</div><details class="warm">');
       html += '<div class="checkin" id="checkin">' + checkinHtml() + '</div>' + finishHtml();
       box.innerHTML = html;
     }
@@ -1932,6 +1957,9 @@ label.button{display:inline-block;padding:9px 14px;border:1px solid var(--line);
       Object.keys(inc.meals).forEach(function (d) { state.meals[d] = inc.meals[d]; });
       Object.keys(inc.sw).forEach(function (d) { state.sw[d] = inc.sw[d]; });
       Object.keys(inc.sess).forEach(function (d) { state.sess[d] = inc.sess[d]; });
+      Object.keys(inc.tg).forEach(function (d) { state.tg[d] = inc.tg[d]; });
+      Object.keys(inc.ax).forEach(function (d) { state.ax[d] = inc.ax[d]; });
+      Object.keys(inc.cn).forEach(function (d) { state.cn[d] = inc.cn[d]; });
       if (obj.v === 2 && obj.data && obj.data.gyms) { state.gyms = inc.gyms; state.gym = inc.gym; }
       if (inc.start) state.start = inc.start;
       Object.keys(inc.profile).forEach(function (k) { state.profile[k] = inc.profile[k]; });
@@ -1954,13 +1982,13 @@ label.button{display:inline-block;padding:9px 14px;border:1px solid var(--line);
       return anchor();
     }
     function csvText() {
-      var rows = [['date', 'muscle', 'exercise', 'set', 'kg', 'reps', 'rir', 'done', 'est_1rm_kg']];
+      var rows = [['date', 'muscle', 'exercise', 'set', 'kg', 'reps', 'rir', 'done', 'est_1rm_kg', 'drop_kg', 'drop_reps']];
       Object.keys(state.logs).filter(isKey).sort().forEach(function (d) {
         ORDER.forEach(function (k) { exList(k).forEach(function (e) {
           (state.logs[d][e.id] || []).forEach(function (s, i) {
             if (!s || !(s.kg || s.reps || s.done)) return;
             var kg = parseFloat(s.kg), r = parseInt(s.reps, 10);
-            rows.push([d, MUSCLES[k].en, e.n, i + 1, s.kg || '', s.reps || '', s.rir || '', s.done ? 'yes' : 'no', kg > 0 && r > 0 ? r1(kg * (1 + r / 30)) : '']);
+            rows.push([d, MUSCLES[k].en, e.n, i + 1, s.kg || '', s.reps || '', s.rir || '', s.done ? 'yes' : 'no', kg > 0 && r > 0 ? r1(kg * (1 + r / 30)) : '', s.dk || '', s.dr || '']);
           });
         }); });
       });
@@ -2061,6 +2089,8 @@ label.button{display:inline-block;padding:9px 14px;border:1px solid var(--line);
       if ((b = t.closest('#phases button'))) { if (isFinished()) { toast('Reopen the session to change the mode.'); return; } ui.phaseMode = b.dataset.phase; state.settings.phase = ui.phaseMode; state.settings.phaseDate = TODAY; commit(); render(); renderHome(); return; }
       if ((b = t.closest('#metricSeg button'))) { ui.metric = b.dataset.metric; renderChart(); return; }
       if ((b = t.closest('.rest-btn'))) { startTimer(restSec(b.dataset.rest), b.dataset.name); return; }
+      if ((b = t.closest('[data-drop]'))) { if (isFinished()) return; (ui.dropOpen = ui.dropOpen || {})[b.dataset.drop] = 1; renderResults(); return; }
+      if ((b = t.closest('[data-dropx]'))) { var dp = b.dataset.dropx.split(':'); if (ui.dropOpen) delete ui.dropOpen[b.dataset.dropx]; saveSet({ dataset: { ex: dp[0], i: dp[1] } }, { dk: '', dr: '' }); renderResults(); return; }
       if ((b = t.closest('[data-addset]'))) { if (isFinished()) return; var e1 = effById(b.dataset.addset); setCount(e1.id, nSets(e1) + 1); commit(); renderResults(); return; }
       if ((b = t.closest('[data-rmset]'))) {
         if (isFinished()) return; var e2 = effById(b.dataset.rmset), n2 = nSets(e2);
@@ -2122,6 +2152,14 @@ label.button{display:inline-block;padding:9px 14px;border:1px solid var(--line);
       var t = ev.target; if (!t.closest) return;
       var row = t.closest('.setrow[data-ex]');
       if (row && t.classList.contains('rir')) { if (!/^[0-5]?$/.test(t.value)) t.value = ''; saveSet(row, { rir: t.value }); return; }
+      var dl = t.classList && (t.classList.contains('dk') || t.classList.contains('dr')) && t.closest('.dropline');
+      if (dl) {
+        var dv = t.value;
+        if (t.classList.contains('dk')) { if (cleanNum(dv) === null) { t.value = dv.slice(0, -1); return; } }
+        else if (!/^\d{0,3}$/.test(dv)) t.value = dv.replace(/\D/g, '').slice(0, 3);
+        saveSet(dl, t.classList.contains('dk') ? { dk: t.value.replace(',', '.') } : { dr: t.value });
+        return;
+      }
       if (row && (t.classList.contains('kg') || t.classList.contains('reps'))) {
         var val = t.value;
         if (t.classList.contains('kg')) { if (cleanNum(val) === null) { t.value = val.slice(0, -1); return; } }
@@ -2206,7 +2244,11 @@ label.button{display:inline-block;padding:9px 14px;border:1px solid var(--line);
       for (i = 0; i < list.length; i++) for (j = 0; j < SUBLIST[list[i].id].length; j++) { s = SUBLIST[list[i].id][j]; if (!used[s.id] && avail(s)) return Object.assign({}, s, { s: 2, bonus: true }); }
       return null;
     }
-    function dayEx(k) { var out = MUSCLES[k].ex.map(effective), b = bonusFor(k); if (b) out.push(b); return out; }
+    function dayEx(k) {
+      var out = MUSCLES[k].ex.map(effective), b = bonusFor(k); if (b) out.push(b);
+      (state.ax[TODAY] || []).forEach(function (x) { if (EXMUSCLE[x.id] === k && EXBYID[x.id] && !out.some(function (o) { return o.id === x.id; })) out.push(Object.assign({}, EXBYID[x.id], { s: x.s, xtra: true })); });
+      return out;
+    }
     function effById(id) {
       for (var i = 0; i < ORDER.length; i++) { var l = dayEx(ORDER[i]); for (var j = 0; j < l.length; j++) if (l[j].id === id) return l[j]; }
       return EXBYID[id];
@@ -2237,6 +2279,7 @@ label.button{display:inline-block;padding:9px 14px;border:1px solid var(--line);
     /* ---------- Session finish ---------- */
     function sessObj(d) { return state.sess[d] || (state.sess[d] = {}); }
     function isFinished() { var s = state.sess[TODAY]; return !!(s && s.fin); }
+    function dropV(s) { var k = parseFloat(s && s.dk), r = parseInt(s && s.dr, 10); return k > 0 && r > 0 ? k * r : 0; }
     function validSet(s) { return !!s && (s.done === true || (s.kg !== '' && s.reps !== '')); }
     function prInfo() {
       // chronological pass: which exercises set a new est. 1RM on each date
@@ -2258,7 +2301,7 @@ label.button{display:inline-block;padding:9px 14px;border:1px solid var(--line);
       ORDER.forEach(function (k) { exList(k).forEach(function (e) {
         var arr = (day[e.id] || []).filter(validSet); if (!arr.length) return;
         var vol = 0, best = 0;
-        arr.forEach(function (s) { sets++; var kg = parseFloat(s.kg), r = parseInt(s.reps, 10); if (kg > 0 && r > 0) { ton += kg * r; vol += kg * r; best = Math.max(best, kg * (1 + r / 30)); } if (s.rir !== '' && s.rir !== undefined) rirs.push(+s.rir); });
+        arr.forEach(function (s) { sets++; var kg = parseFloat(s.kg), r = parseInt(s.reps, 10); if (kg > 0 && r > 0) { ton += kg * r + dropV(s); vol += kg * r + dropV(s); best = Math.max(best, kg * (1 + r / 30)); } if (s.rir !== '' && s.rir !== undefined) rirs.push(+s.rir); });
         exs.push({ e: e, sets: day[e.id].filter(function (s) { return s && (s.kg || s.reps || s.done); }), vol: Math.round(vol), e1: best });
       }); });
       var dur = se.start && se.end && se.end > se.start ? Math.round((se.end - se.start) / 60000) : null;
@@ -2328,7 +2371,7 @@ label.button{display:inline-block;padding:9px 14px;border:1px solid var(--line);
       var extra = (w ? '<span class="chip">body <strong>' + w + '</strong> kg</span>' : '') + (kc ? '<span class="chip"><strong>' + Math.round(kc) + '</strong> kcal eaten</span>' : '');
       var det = st.exs.map(function (x) {
         return '<div class="hx"><div class="hx-h"><strong>' + esc(x.e.n) + '</strong>' + (prs[d] && prs[d].indexOf(x.e.id) > -1 ? ' <span class="chip pr">record</span>' : '') + '</div><div class="small">' +
-          x.sets.map(function (s) { return (s.kg ? s.kg + '×' : '') + (s.reps || '?') + (s.rir !== '' && s.rir !== undefined ? '@' + s.rir : '') + (s.done ? '' : '*'); }).join(' · ') +
+          x.sets.map(function (s) { return (s.kg ? s.kg + '×' : '') + (s.reps || '?') + (s.rir !== '' && s.rir !== undefined ? '@' + s.rir : '') + (dropV(s) ? ' ↓' + s.dk + '×' + s.dr : '') + (s.done ? '' : '*'); }).join(' · ') +
           (x.e1 ? ' · est. 1RM ' + r1(x.e1) + ' kg' : '') + (x.vol ? ' · ' + x.vol.toLocaleString('en-US') + ' kg volume' : '') + '</div></div>';
       }).join('');
       var ci = ['perf', 'sleep', 'sore', 'pain'].filter(function (k) { return c[k]; }).map(function (k) { return k + ': ' + c[k]; }).join(' · ');
@@ -2352,7 +2395,7 @@ label.button{display:inline-block;padding:9px 14px;border:1px solid var(--line);
         var rows = [], prev = null;
         Object.keys(state.logs).filter(isKey).sort().forEach(function (d) {
           var arr = (state.logs[d][ui.hEx] || []).filter(validSet); if (!arr.length) return;
-          var best = 0, vol = 0; arr.forEach(function (s) { var kg = parseFloat(s.kg), r = parseInt(s.reps, 10); if (kg > 0 && r > 0) { best = Math.max(best, kg * (1 + r / 30)); vol += kg * r; } });
+          var best = 0, vol = 0; arr.forEach(function (s) { var kg = parseFloat(s.kg), r = parseInt(s.reps, 10); if (kg > 0 && r > 0) { best = Math.max(best, kg * (1 + r / 30)); vol += kg * r + dropV(s); } });
           var dl = prev && best && prev ? (best - prev >= 0 ? '+' : '') + r1(best - prev) + ' kg' : '—'; if (best) prev = best;
           rows.push('<tr><td>' + esc(fmtDate(d)) + '</td><td class="small">' + esc(arr.map(function (s) { return (s.kg ? s.kg + '×' : '') + s.reps + (s.rir !== '' && s.rir !== undefined ? '@' + s.rir : ''); }).join(' · ')) + '</td><td>' + (best ? r1(best) : '—') + '</td><td>' + Math.round(vol).toLocaleString('en-US') + '</td><td>' + dl + '</td></tr>');
         });
@@ -2446,6 +2489,11 @@ label.button{display:inline-block;padding:9px 14px;border:1px solid var(--line);
     /* ---------- Progressive overload assistant ---------- */
     function loStart(e) { return parseInt(e.r.split('–')[0], 10); }
     function advice(e, intense) {
+      var a = advice0(e, intense), t = state.tg[TODAY] && state.tg[TODAY][e.id];
+      if (!t) return a;
+      return Object.assign({ e: e, date: TODAY, data: '', kind: '' }, a || {}, { tkg: t.kg, trep: t.reps, act: 'Coach target: ' + (t.kg > 0 ? t.kg + ' kg × ' : '') + t.reps + ' reps', why: 'Set by your AI coach for today.' });
+    }
+    function advice0(e, intense) {
       var l = lastTime(e.id); if (!l) return null;
       var sets = l.sets, top = topRep(e.r), lo = loStart(e), kgs = sets.map(function (s) { return parseFloat(s.kg) || 0; }), mx = Math.max.apply(null, kgs);
       var rirs = sets.filter(function (s) { return s.rir !== '' && s.rir !== undefined; }).map(function (s) { return +s.rir; });
@@ -2587,7 +2635,7 @@ label.button{display:inline-block;padding:9px 14px;border:1px solid var(--line);
       for (var w = cur - 5; w <= cur; w++) {
         var st = keyAdd(weekAnchor(), w * 7), sess = 0, sets = 0, ton = 0, rirs = [];
         for (var i = 0; i < 7; i++) { var d = keyAdd(st, i), day = state.logs[d]; if (!day) continue; var any = false;
-          Object.keys(day).forEach(function (id) { (day[id] || []).forEach(function (s) { if (!s || !s.done) return; any = true; sets++; var kg = parseFloat(s.kg), r = parseInt(s.reps, 10); if (kg > 0 && r > 0) ton += kg * r; if (s.rir !== '' && s.rir !== undefined) rirs.push(+s.rir); }); });
+          Object.keys(day).forEach(function (id) { (day[id] || []).forEach(function (s) { if (!s || !s.done) return; any = true; sets++; var kg = parseFloat(s.kg), r = parseInt(s.reps, 10); if (kg > 0 && r > 0) ton += kg * r + dropV(s); if (s.rir !== '' && s.rir !== undefined) rirs.push(+s.rir); }); });
           if (any) sess++; }
         rows.push({ st: st, sess: sess, sets: sets, ton: Math.round(ton), rir: rirs.length ? r1(rirs.reduce(function (a, b) { return a + b; }, 0) / rirs.length) : null });
       }
@@ -2751,25 +2799,35 @@ label.button{display:inline-block;padding:9px 14px;border:1px solid var(--line);
       c.targets = n.miss ? null : { kcal_low: k10(n.lo), kcal_high: k10(n.hi), protein_low_g: Math.round(n.plo), protein_high_g: Math.round(n.phi) };
       c.training_mode = currentPhase(); c.equipment = gymNow().eq;
       c.readiness = rd ? { score: rd.score, label: rd.label } : null;
-      c.schedule = {}; for (var dw = 0; dw < 7; dw++) { var sd = state.schedule[dw] ? findDay(state.schedule[dw]) : null; if (sd) c.schedule[DOW_NAMES[dw]] = sd.name + ': ' + focusOf(sd); }
-      c.upcoming = []; for (var i = 0; i < 8; i++) { var dd = keyAdd(TODAY, i), wo = dayWorkout(dd); if (wo) c.upcoming.push({ date: dd, day: wo.name, muscles: wo.m }); }
+      c.days = DAYS.map(function (d) { return { id: d.id, name: d.name, muscles: d.m }; });
+      c.schedule = {}; for (var dw = 0; dw < 7; dw++) { var sd = state.schedule[dw] ? findDay(state.schedule[dw]) : null; c.schedule[DOW_SHORT[dw]] = sd ? { id: sd.id, name: sd.name } : 'rest'; }
+      c.plan_overrides = []; Object.keys(state.sc).concat(Object.keys(state.tg), Object.keys(state.ax), Object.keys(state.cn), Object.keys(state.sw)).filter(function (d, i, a) { return isKey(d) && d >= TODAY && a.indexOf(d) === i; }).sort().forEach(function (d) { c.plan_overrides.push({ date: d, sets: state.sc[d], targets: state.tg[d], extra: state.ax[d], swaps: state.sw[d], note: state.cn[d] }); });
+      c.upcoming = []; for (var i = 0; i < 15; i++) { var dd = keyAdd(TODAY, i), wo = dayWorkout(dd); if (wo) c.upcoming.push({ date: dd, day: wo.name, muscles: wo.m }); }
       c.recovery = recovery().map(function (o) { return { muscle: o.k, sets_7d: o.wk, last: o.last, recovered_pct: o.pct }; });
       c.exercises = []; var hist = {};
       Object.keys(state.logs).filter(isKey).sort().forEach(function (d) {
-        Object.keys(state.logs[d]).forEach(function (id) { var t = topSet(state.logs[d][id]); if (!t || !EXBYID[id]) return; var ns = (state.logs[d][id] || []).filter(function (s) { return s && s.done; }).length; (hist[id] = hist[id] || []).push([d, t.kg, t.r, t.rir, ns]); });
+        Object.keys(state.logs[d]).forEach(function (id) { var t = topSet(state.logs[d][id]); if (!t || !EXBYID[id]) return; var ns = (state.logs[d][id] || []).filter(function (s) { return s && s.done; }).length; (hist[id] = hist[id] || []).push([d, t.kg, t.r, t.rir, ns, (state.logs[d][id] || []).filter(dropV).map(function (s) { return s.dk + 'x' + s.dr; }).join(',')]); });
       });
       MUSCLES && ORDER.forEach(function (k) { MUSCLES[k].ex.forEach(function (e) {
         var rows = []; exList(k).forEach(function (x) { (hist[x.id] || []).forEach(function (r) { rows.push([x.id === e.id ? '' : x.n].concat(r)); }); });
         rows.sort(function (a, b) { return a[1] < b[1] ? -1 : 1; });
-        c.exercises.push({ id: e.id, name: e.n, muscle: k, planned_sets: e.s, reps: e.r, top_set_history: rows.slice(-8).map(function (r) { return { d: r[1], kg: r[2], reps: r[3], rir: r[4], sets: r[5], sub: r[0] || undefined }; }) });
+        c.exercises.push({ id: e.id, name: e.n, muscle: k, planned_sets: e.s, reps: e.r, subs: SUBLIST[e.id].map(function (x) { return { id: x.id, name: x.n }; }), top_set_history: rows.slice(-8).map(function (r) { return { d: r[1], kg: r[2], reps: r[3], rir: r[4], sets: r[5], drops: r[6] || undefined, sub: r[0] || undefined }; }) });
       }); });
       c.sessions = Object.keys(state.sess).filter(isKey).sort().slice(-12).map(function (d) { var s = state.sess[d]; return { d: d, finished: !!s.fin, mode: s.ph || null, minutes: s.start && s.end ? Math.round((s.end - s.start) / 60000) : null }; });
       c.meals_7d = []; for (var j = 6; j >= 0; j--) { var md = keyAdd(TODAY, -j), ml = state.meals[md] || []; if (ml.length) c.meals_7d.push({ d: md, kcal: ml.reduce(function (a, m) { return a + m.k; }, 0), protein_g: Math.round(ml.reduce(function (a, m) { return a + m.p; }, 0)), items: ml.map(function (m) { return m.n; }) }); }
       return c;
     }
     var AI_SYS = 'You are the coach inside a personal hypertrophy app ("GYM BRO", classic bro split). The user data is below as JSON. Rules: base every claim on that data; never invent logged numbers; if data is thin, say so. Be concise and practical: keep "reply" under 220 words, short bullet lines, no tables. Reply in the same language the user writes in (Arabic is common). Food estimates are approximations, say so briefly. ' +
-      'Reply with ONLY one JSON object, no markdown fences: {"reply": string, "meals": [{"n": string max 40 chars, "k": integer kcal, "p": number grams protein}], "actions": [{"type": "sets", "id": "<exercise id from data>", "sets": integer 1-10, "why": string} or {"type": "mode", "v": "auto"|"full"|"intense"|"easy", "why": string}]}. ' +
-      'Use "meals" only when the user describes or photographs food (one entry per dish, whole portion eaten). Use "actions" only for changes you recommend for the NEXT training session; "sets" applies to the next scheduled day that trains that muscle. Use empty arrays otherwise. Never recommend training through pain; suggest seeing a professional for persistent pain.';
+      'Ground decisions in established training principles (progressive overload, about 10-20 hard weekly sets per muscle, 6-12 reps close to failure, deload or change stimulus when progress stalls, more recovery after high volume or poor sleep). Name the principle; never invent study citations or numbers. Never recommend training through pain; suggest a professional for persistent pain. Sets logged with "drops" mean a drop set (lighter weight right after the set). ' +
+      'Reply with ONLY one JSON object, no markdown fences: {"reply": string, "meals": [{"n": string max 40 chars, "k": integer kcal, "p": number grams protein}], "actions": [...]}. ' +
+      'Use "meals" only when the user describes or photographs food (one entry per dish, whole portion eaten). Each action is only a proposal; the user must approve it. Do NOT repeat anything already present in data.plan_overrides, data.schedule or the current training mode. At most 10 actions. Action types (all dates are YYYY-MM-DD from data.upcoming, optional "date" defaults to the next day that trains that muscle): ' +
+      '{"type":"sets","id":"<exercise id>","sets":1-10,"date":opt,"why":string} | ' +
+      '{"type":"target","id":"<exercise id>","kg":number,"reps":integer,"date":opt,"why":string} (suggested load and reps shown as the target for that day) | ' +
+      '{"type":"swap","id":"<base exercise id>","sub":"<substitute id from that exercise\'s subs, or orig>","date":opt,"why":string} | ' +
+      '{"type":"add","id":"<any exercise or substitute id>","sets":1-6,"date":opt,"why":string} (extra exercise on a day that trains that muscle) | ' +
+      '{"type":"mode","v":"auto"|"full"|"intense"|"easy","why":string} | ' +
+      '{"type":"schedule","map":{"Mon":<day id or "rest">,...all 7 days},"why":string} (full re-plan of the weekly schedule; each day id at most once, ids from data.days) | ' +
+      '{"type":"note","text":string max 250,"date":opt} (a coach note shown on that workout day). Use empty arrays when nothing is justified.';
     var PROV = {
       anthropic: { n: 'Anthropic (Claude) — paid', model: 'claude-sonnet-5-5', url: 'console.anthropic.com', note: 'Paid API credit. A Claude subscription does not include API use.' },
       gemini: { n: 'Google Gemini — free tier', model: 'gemini-3.8-flash', url: 'aistudio.google.com/apikey', note: 'Free, no card. On the free tier Google may use your data to improve its products.', base: 'https://generativelanguage.googleapis.com/v1beta' },
@@ -2835,23 +2893,67 @@ label.button{display:inline-block;padding:9px 14px;border:1px solid var(--line);
         return { reply: rp || t.trim() || '(empty reply)', meals: [], actions: [] };
       }
       var meals = (Array.isArray(o.meals) ? o.meals : []).slice(0, 10).map(function (m) { m = m || {}; var k = numIn(m.k, 0, 5000), pr = numIn(m.p, 0, 500); if (k === null || typeof m.n !== 'string') return null; return { n: m.n.slice(0, 40), k: Math.round(k), p: pr === null ? 0 : r1(pr) }; }).filter(Boolean);
-      var acts = (Array.isArray(o.actions) ? o.actions : []).slice(0, 8).map(function (a) {
-        a = a || {};
-        if (a.type === 'sets' && EXBYID[a.id] && intIn(a.sets, 1, 10)) return { type: 'sets', id: a.id, sets: intIn(a.sets, 1, 10), why: String(a.why || '').slice(0, 200) };
-        if (a.type === 'mode' && (a.v === 'auto' || PHASES.indexOf(a.v) > -1)) return { type: 'mode', v: a.v, why: String(a.why || '').slice(0, 200) };
+      var acts = (Array.isArray(o.actions) ? o.actions : []).slice(0, 10).map(function (a) {
+        a = a || {}; var why = String(a.why || '').slice(0, 200), dt = (typeof a.date === 'string' && isKey(a.date)) ? a.date : undefined, n;
+        if (a.type === 'sets' && EXBYID[a.id] && (n = intIn(a.sets, 1, 10))) return { type: 'sets', id: a.id, sets: n, date: dt, why: why };
+        if (a.type === 'target' && EXBYID[a.id]) { var kg = numIn(a.kg, 0, 500), rp = intIn(a.reps, 1, 100); if (kg !== null && rp) return { type: 'target', id: a.id, kg: r1(kg), reps: rp, date: dt, why: why }; }
+        if (a.type === 'swap' && EXBYID[a.id] && !EXBYID[a.id].sub && (a.sub === 'orig' || (EXBYID[a.sub] && EXBYID[a.sub].base === a.id))) return { type: 'swap', id: a.id, sub: a.sub, date: dt, why: why };
+        if (a.type === 'add' && EXBYID[a.id] && (n = intIn(a.sets, 1, 6))) return { type: 'add', id: a.id, sets: n, date: dt, why: why };
+        if (a.type === 'mode' && (a.v === 'auto' || PHASES.indexOf(a.v) > -1)) return { type: 'mode', v: a.v, why: why };
+        if (a.type === 'note' && typeof a.text === 'string' && a.text.trim()) return { type: 'note', text: a.text.trim().slice(0, 250), date: dt, why: '' };
+        if (a.type === 'schedule' && a.map && typeof a.map === 'object') { var m2 = aiSchedMap(a.map); if (m2) return { type: 'schedule', map: m2, why: why }; }
         return null;
       }).filter(Boolean);
       return { reply: o.reply, meals: meals, actions: acts };
     }
-    function nextDateFor(id) {
-      var k = EXMUSCLE[id]; if (!k) return null;
-      for (var i = isFinished() ? 1 : 0; i <= 8; i++) { var d = keyAdd(TODAY, i), wo = dayWorkout(d); if (wo && wo.m.indexOf(k) > -1) return d; }
+    function aiSchedMap(map) {
+      var out = {}, used = {}, any = false;
+      Object.keys(map).forEach(function (k) {
+        var key = String(k).slice(0, 3).toLowerCase(), dow = -1;
+        DOW_SHORT.forEach(function (n, i) { if (n.toLowerCase() === key) dow = i; });
+        var v = map[k]; if (dow < 0) return;
+        if (v === 'rest' || v === null || v === 0 || v === '') return;
+        var d = findDay(v); if (!d || used[d.id]) return; used[d.id] = 1; out[dow] = d.id; any = true;
+      });
+      return any ? out : null;
+    }
+    function aiDate(a) {
+      var k = EXMUSCLE[a.id]; if (!k) return null;
+      var from = isFinished() ? 1 : 0;
+      if (a.date && a.date >= keyAdd(TODAY, from) && a.date <= keyAdd(TODAY, 21)) { var w0 = dayWorkout(a.date); if (w0 && w0.m.indexOf(k) > -1) return a.date; }
+      for (var i = from; i <= 14; i++) { var d = keyAdd(TODAY, i), wo = dayWorkout(d); if (wo && wo.m.indexOf(k) > -1) return d; }
       return null;
     }
+    function aiNoteDate(a) { var from = isFinished() ? 1 : 0; return (a.date && a.date >= keyAdd(TODAY, from) && a.date <= keyAdd(TODAY, 21)) ? a.date : (function () { for (var i = from; i <= 14; i++) if (dayWorkout(keyAdd(TODAY, i))) return keyAdd(TODAY, i); return null; })(); }
+    function schedKey(m) { return Object.keys(m).sort().map(function (k) { return k + ':' + m[k]; }).join(','); }
+    function aiActInfo(a) {
+      var d, on, nm = function (id) { return EXBYID[id] ? EXBYID[id].n : id; }, at = function (dd) { return dd ? ' · ' + fmtDate(dd) : ''; };
+      switch (a.type) {
+        case 'sets': d = aiDate(a); return { label: nm(a.id) + ' → ' + a.sets + ' sets' + at(d), no: !d, applied: !!(d && state.sc[d] && state.sc[d][a.id] === a.sets) };
+        case 'target': d = aiDate(a); return { label: nm(a.id) + ' target: ' + a.kg + ' kg × ' + a.reps + at(d), no: !d, applied: !!(d && state.tg[d] && state.tg[d][a.id] && state.tg[d][a.id].kg === a.kg && state.tg[d][a.id].reps === a.reps) };
+        case 'swap': d = aiDate(a); return { label: nm(a.id) + ' → ' + (a.sub === 'orig' ? 'original exercise' : nm(a.sub)) + at(d), no: !d, applied: !!(d && state.sw[d] && state.sw[d][a.id] === a.sub) };
+        case 'add': d = aiDate(a); on = d && (state.ax[d] || []).some(function (x) { return x.id === a.id; }); return { label: 'Add ' + nm(a.id) + ' (' + a.sets + ' sets)' + at(d), no: !d, applied: !!on };
+        case 'mode': return { label: 'Mode → ' + (a.v === 'auto' ? 'Auto' : PHASE_LABEL[a.v]), applied: ui.phaseMode === a.v };
+        case 'note': d = aiNoteDate(a); return { label: 'Note' + at(d) + ': ' + a.text, no: !d, applied: !!(d && state.cn[d] === a.text) };
+        case 'schedule': return { label: 'New weekly schedule: ' + Object.keys(a.map).sort().map(function (k) { return DOW_SHORT[k] + ' ' + findDay(a.map[k]).name; }).join(' · '), applied: schedKey(a.map) === schedKey(state.schedule) };
+      }
+      return { label: a.type, no: true };
+    }
     function aiApplyAction(a) {
-      if (a.type === 'sets') { var d = nextDateFor(a.id); if (!d) return 'No upcoming day trains this muscle in the next 8 days.'; (state.sc[d] = state.sc[d] || {})[a.id] = a.sets; commit(); return 'Set ' + a.sets + ' sets for ' + EXBYID[a.id].n + ' on ' + fmtDate(d) + '.'; }
-      if (a.type === 'mode') { ui.phaseMode = a.v; state.settings.phase = a.v; if (a.v === 'easy') state.settings.phaseDate = TODAY; commit(); render(); renderHome(); return 'Training mode set to ' + (a.v === 'auto' ? 'Auto' : PHASE_LABEL[a.v]) + '.'; }
-      return '';
+      var inf = aiActInfo(a), d;
+      if (inf.applied) return 'Already in your plan.';
+      if (inf.no) return 'No upcoming day fits this change in the next 2 weeks.';
+      switch (a.type) {
+        case 'sets': d = aiDate(a); (state.sc[d] = state.sc[d] || {})[a.id] = a.sets; break;
+        case 'target': d = aiDate(a); (state.tg[d] = state.tg[d] || {})[a.id] = { kg: a.kg, reps: a.reps }; break;
+        case 'swap': d = aiDate(a); (state.sw[d] = state.sw[d] || {})[a.id] = a.sub; break;
+        case 'add': d = aiDate(a); var l = state.ax[d] = (state.ax[d] || []).filter(function (x) { return x.id !== a.id; }); if (l.length < 6) l.push({ id: a.id, s: a.sets }); break;
+        case 'note': d = aiNoteDate(a); state.cn[d] = a.text; break;
+        case 'mode': ui.phaseMode = a.v; state.settings.phase = a.v; if (a.v === 'easy') state.settings.phaseDate = TODAY; break;
+        case 'schedule': state.schedule = Object.assign({}, a.map); commit(); rebuildDays(); renderSchedule(); renderProgram(); break;
+      }
+      commit(); render(); renderHome(); if (currentView === 'workout') renderResults();
+      return 'Applied: ' + inf.label.slice(0, 80);
     }
     function aiNl(s) { return esc(s).replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>').replace(/^\s*[-*•] /gm, '• ').replace(/\n/g, '<br>'); }
     function renderAI() {
@@ -2866,7 +2968,7 @@ label.button{display:inline-block;padding:9px 14px;border:1px solid var(--line);
         if (m.role === 'user') { h += '<div class="aib me">' + aiNl(m.text) + (m.hadImg ? '<div class="small">📷 photo attached</div>' : '') + '</div>'; return; }
         h += '<div class="aib bot">' + aiNl(m.reply !== undefined ? m.reply : m.text);
         (m.meals || []).forEach(function (ml, i) { h += '<div class="aip"><span><strong>' + esc(ml.n) + '</strong> · ' + ml.k + ' kcal · ' + ml.p + ' g protein</span> ' + (ml.done ? '<span class="tag">Added</span>' : '<button type="button" data-aimeal="' + mi + ':' + i + '">Add to today</button>') + '</div>'; });
-        (m.actions || []).forEach(function (a, i) { var lbl = a.type === 'sets' ? EXBYID[a.id].n + ' → ' + a.sets + ' sets' : 'Mode → ' + (a.v === 'auto' ? 'Auto' : PHASE_LABEL[a.v]); h += '<div class="aip"><span><strong>' + esc(lbl) + '</strong><br><span class="small">' + esc(a.why || '') + '</span></span> ' + (a.done ? '<span class="tag">Applied</span>' : '<button type="button" data-aiact="' + mi + ':' + i + '">Apply</button>') + '</div>'; });
+        (m.actions || []).forEach(function (a, i) { var inf = aiActInfo(a); h += '<div class="aip"><span><strong>' + esc(inf.label) + '</strong>' + (a.why ? '<br><span class="small">' + esc(a.why) + '</span>' : '') + '</span> ' + (inf.applied ? '<span class="tag">Already in your plan</span>' : (inf.no ? '<span class="tag">No fitting day</span>' : '<button type="button" data-aiact="' + mi + ':' + i + '">Apply</button>')) + '</div>'; });
         h += '</div>';
       });
       if (aiS.busy) h += '<div class="aib bot">Thinking…</div>';
